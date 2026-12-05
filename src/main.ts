@@ -20,6 +20,7 @@ const companies = window.INTERNGRID_COMPANIES;
 const ACTIVE_SESSION_STORAGE_KEY = "interngrid.active-session.v1";
 const MAX_SOURCE_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_COMPRESSED_PHOTO_BYTES = 900 * 1024;
+const MAX_COMPRESSED_AVATAR_BYTES = 256 * 1024;
 type AppElement = HTMLElement &
   Pick<HTMLInputElement, "value" | "checked"> &
   Pick<HTMLButtonElement, "disabled"> &
@@ -69,6 +70,13 @@ const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>
 }[char] ?? char));
 
 const initials = (name: string): string => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "I";
+const avatarMarkup = (name: string): string => {
+  const googlePicture = String(identity?.user_metadata.avatar_url ?? identity?.user_metadata.picture ?? "");
+  const picture = workspace.profile.avatarDataUrl || (/^https:\/\//i.test(googlePicture) ? googlePicture : "");
+  return picture
+    ? `<img src="${escapeHtml(picture)}" alt="" referrerpolicy="no-referrer">`
+    : escapeHtml(name.trim() ? initials(name) : "IG");
+};
 const localDateKey = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const parseLocalDate = (value: string): Date | null => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -342,10 +350,7 @@ function renderAccount(): void {
         : "Saved on this browser";
   $("#sidebar-name").textContent = String(name);
   $("#top-name").textContent = String(name);
-  const picture = String(identity?.user_metadata.avatar_url ?? identity?.user_metadata.picture ?? "");
-  const avatar = signedIn && /^https:\/\//i.test(picture)
-    ? `<img src="${escapeHtml(picture)}" alt="" referrerpolicy="no-referrer">`
-    : escapeHtml(signedIn ? initials(String(name)) : "IG");
+  const avatar = avatarMarkup(String(name));
   $("#sidebar-avatar").innerHTML = avatar;
   $("#top-avatar").innerHTML = avatar;
   $("#sidebar-account-status").textContent = `${signedIn ? email : "Guest mode"} · ${accountStatus}`;
@@ -668,6 +673,8 @@ function renderSettings(): void {
   $("#profile-student-id").value = profile.studentId;
   $("#profile-school").value = profile.schoolName;
   $("#profile-course").value = profile.course;
+  $("#profile-avatar-preview").innerHTML = avatarMarkup(profile.fullName);
+  $("#remove-profile-avatar").hidden = !profile.avatarDataUrl;
   $("#profile-company").value = profile.companyName;
   $("#profile-department").value = profile.department;
   $("#profile-role").value = profile.roleTitle;
@@ -730,7 +737,7 @@ function renderReport(): void {
     workspace.profile.companyName || "OJT placement not set",
     workspace.profile.supervisorName && `Supervisor: ${workspace.profile.supervisorName}`,
   ].filter(Boolean).join(" · ");
-  $("#report-avatar").textContent = initials(workspace.profile.fullName);
+  $("#report-avatar").innerHTML = avatarMarkup(workspace.profile.fullName);
   $("#report-profile-meta").textContent = [
     workspace.profile.studentId && `Student ID ${workspace.profile.studentId}`,
     workspace.profile.schoolName,
@@ -1256,7 +1263,11 @@ function deleteShift(syncId: string): void {
   showToast("Shift removed.");
 }
 
-async function compressedPhotoData(file: File): Promise<string> {
+async function compressedPhotoData(
+  file: File,
+  maxDimension = 1200,
+  maxBytes = MAX_COMPRESSED_PHOTO_BYTES,
+): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
   if (file.size > MAX_SOURCE_PHOTO_BYTES) throw new Error("Choose an image smaller than 10 MB.");
   const objectUrl = URL.createObjectURL(file);
@@ -1264,7 +1275,7 @@ async function compressedPhotoData(file: File): Promise<string> {
     const image = new Image();
     image.src = objectUrl;
     await image.decode();
-    const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -1274,7 +1285,7 @@ async function compressedPhotoData(file: File): Promise<string> {
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((result) => result ? resolve(result) : reject(new Error("This browser could not compress the selected photo.")), "image/webp", 0.78);
     });
-    if (blob.size > MAX_COMPRESSED_PHOTO_BYTES) throw new Error("That photo is still too large after compression. Choose a smaller image.");
+    if (blob.size > maxBytes) throw new Error("That photo is still too large after compression. Choose a smaller image.");
     return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("The selected photo could not be read."));
@@ -1284,6 +1295,36 @@ async function compressedPhotoData(file: File): Promise<string> {
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+async function setProfileAvatar(file: File): Promise<void> {
+  try {
+    const avatarDataUrl = await compressedPhotoData(file, 256, MAX_COMPRESSED_AVATAR_BYTES);
+    workspace.profile = {
+      ...workspace.profile,
+      avatarDataUrl,
+      updatedAt: new Date().toISOString(),
+    };
+    scheduleSync();
+    renderWorkspace();
+    showToast("Your profile photo has been updated.");
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : String(error), true);
+  } finally {
+    $("#profile-avatar-file").value = "";
+  }
+}
+
+function removeProfileAvatar(): void {
+  if (!workspace.profile.avatarDataUrl) return;
+  workspace.profile = {
+    ...workspace.profile,
+    avatarDataUrl: null,
+    updatedAt: new Date().toISOString(),
+  };
+  scheduleSync();
+  renderWorkspace();
+  showToast("Your profile photo has been removed.");
 }
 
 async function setTaskPhoto(file: File): Promise<void> {
@@ -1851,6 +1892,11 @@ function bindEvents(): void {
   $("#setup-area-filter").addEventListener("change", renderSetupCompanies);
   $("#setup-industry-filter").addEventListener("change", renderSetupCompanies);
   $("#profile-form").addEventListener("submit", (event) => saveSettings(event as SubmitEvent));
+  $("#profile-avatar-file").addEventListener("change", (event) => {
+    const file = (event.currentTarget as HTMLInputElement).files?.[0];
+    if (file) void setProfileAvatar(file);
+  });
+  $("#remove-profile-avatar").addEventListener("click", removeProfileAvatar);
   $$<HTMLButtonElement>("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
     setSettingsTab(button.dataset.settingsTab as SettingsTab);
   }));

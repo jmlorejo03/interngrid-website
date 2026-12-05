@@ -35,6 +35,7 @@ export interface CompanyListing extends Company {
 export interface UserProfile {
   id: number;
   fullName: string;
+  avatarDataUrl: string | null;
   studentId: string;
   schoolName: string;
   course: string;
@@ -125,6 +126,7 @@ export function defaultProfile(): UserProfile {
   return {
     id: 1,
     fullName: "",
+    avatarDataUrl: null,
     studentId: "",
     schoolName: "",
     course: "",

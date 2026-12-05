@@ -757,3 +757,83 @@ html[data-theme="dark"] .toast.placement-confirmation { border-color: color-mix(
   html[data-theme="dark"] .report-preview,
   html[data-theme="dark"] .report-preview * { background-color: #fff !important; color: #263630 !important; border-color: #d9e0db !important; box-shadow: none !important; }
 }
+
+.profile-avatar-editor { display: flex; align-items: center; gap: 16px; margin: 0 0 22px; padding: 16px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(110deg, var(--brand-secondary-pale), var(--surface) 72%); }
+.profile-avatar-preview { width: 72px; height: 72px; flex-basis: 72px; border: 3px solid var(--surface); border-radius: 24px; background: var(--brand-secondary-soft); color: var(--brand-secondary-ink); font-size: 22px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-secondary) 32%, var(--line)), 0 7px 18px color-mix(in srgb, var(--brand-secondary) 12%, transparent); overflow: hidden; }
+.profile-avatar-preview img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.profile-avatar-copy { display: grid; min-width: 0; gap: 5px; }
+.profile-avatar-copy > strong { color: var(--ink); font-size: 14px; }
+.profile-avatar-copy > p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.profile-avatar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 5px; }
+.profile-avatar-actions .button { min-height: 36px; }
+.profile-avatar-actions label { cursor: pointer; }
+.profile-avatar-actions label span { font-size: inherit; }
+html[data-theme] .settings-section-head .settings-icon,
+html[data-theme] .stat-card:not(.stat-card-primary) .stat-icon,
+html[data-theme] .summary-icon { background: var(--brand-secondary-soft); color: var(--brand-secondary-ink); }
+html[data-theme="dark"] .profile-avatar-editor { border-color: var(--line); background: linear-gradient(110deg, var(--brand-secondary-pale), var(--surface) 75%); }
+
+body { font-size: 15px; }
+.workspace-label { font-size: 11px; }
+.nav-link { font-size: 14px; }
+.breadcrumb { font-size: 13px; }
+.page-intro h1 { font-size: clamp(26px, 2.4vw, 36px); letter-spacing: -1px; }
+.page-subtitle { font-size: 14px; }
+.eyebrow { font-size: 10px; letter-spacing: 1.3px; }
+.button { font-size: 12px; }
+.stat-top { font-size: 12px; }
+.stat-foot { font-size: 11px; }
+.soft-badge { font-size: 11px; }
+.progress-ring span { font-size: 11px; }
+.progress-lead { font-size: 12px; }
+.progress-lead strong { font-size: 14px; }
+.progress-legend { font-size: 10px; }
+.progress-meta { font-size: 11px; }
+.progress-meta strong { font-size: 11px; }
+.field-label { font-size: 11px; }
+.select-control { font-size: 12px; }
+.clock-note { font-size: 11px; }
+.task-copy p { font-size: 12px; }
+.task-meta { font-size: 10px; }
+.empty-state strong { font-size: 12px; }
+.empty-state p { font-size: 11px; }
+.placement-detail { font-size: 12px; }
+.week-day { font-size: 10px; }
+.week-summary { font-size: 10px; }
+.nudge-card p { font-size: 11px; }
+.nudge-card strong { font-size: 12px; }
+.summary-chip small, .report-count-card small { font-size: 11px; }
+.history-row-copy strong { font-size: 12px; }
+.history-row-copy small { font-size: 10px; }
+.hours-tag { font-size: 11px; }
+.search-box input { font-size: 12px; }
+.bookmark-filter { font-size: 11px; }
+.results-count { font-size: 10px; }
+.company-card-copy strong { font-size: 11px; }
+.company-card-copy small { font-size: 10px; }
+.form-field { font-size: 12px; }
+.form-field input, .form-field textarea, .form-field select { font-size: 12px; }
+.form-field > span small { font-size: 10px; }
+.report-count-card strong { font-size: 12px; }
+.report-note { font-size: 10px; }
+.preview-profile strong { font-size: 12px; }
+.preview-profile small { font-size: 10px; }
+th, td { font-size: 10px; }
+.report-task-row { font-size: 10px; }
+.signature-grid div { font-size: 10px; }
+.settings-section-head h2 { font-size: 16px; }
+.settings-section-head p { font-size: 12px; }
+.settings-footer p { font-size: 10px; }
+
+@media (max-width: 680px) {
+  .page-intro h1 { font-size: clamp(26px, 7vw, 31px); }
+  .page-subtitle { font-size: 13px; }
+  .button { font-size: 12px; }
+  .form-field { font-size: 12px; }
+  .form-field input, .form-field textarea, .form-field select, .select-control { font-size: 13px; }
+  .profile-avatar-editor { align-items: flex-start; gap: 12px; padding: 13px; }
+  .profile-avatar-preview { width: 60px; height: 60px; flex-basis: 60px; border-radius: 20px; }
+  .profile-avatar-copy > p { font-size: 12px; }
+  .profile-avatar-actions { gap: 6px; }
+  .table-wrap th, .table-wrap td { font-size: 10px; }
+}

@@ -344,6 +344,18 @@
               <div class="settings-tab-panel" id="settings-panel-profile" role="tabpanel" aria-labelledby="settings-tab-profile" data-settings-panel="profile">
                 <section class="settings-section">
                   <div class="settings-section-head"><span class="settings-icon">◉</span><div><h2>Profile</h2><p>Personal details used for your workspace and reports.</p></div></div>
+                  <div class="profile-avatar-editor">
+                    <span class="avatar profile-avatar-preview" id="profile-avatar-preview" role="img" aria-label="Profile photo preview">IG</span>
+                    <div class="profile-avatar-copy">
+                      <strong>Profile photo</strong>
+                      <p>Shown in your workspace and DTR. Photos are resized before saving.</p>
+                      <div class="profile-avatar-actions">
+                        <label class="button button-secondary" for="profile-avatar-file">Upload photo <span>↑</span></label>
+                        <button class="button button-text" type="button" id="remove-profile-avatar" hidden>Remove photo</button>
+                      </div>
+                      <input class="sr-only" id="profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload profile photo">
+                    </div>
+                  </div>
                   <div class="settings-form-grid">
                     <label class="form-field"><span>Full / display name</span><input id="profile-name" name="fullName" type="text" placeholder="Enter your full name" autocomplete="name" required></label>
                     <label class="form-field"><span>Student ID <small>Optional</small></span><input id="profile-student-id" name="studentId" type="text" placeholder="Your student number"></label>

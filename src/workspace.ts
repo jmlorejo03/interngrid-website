@@ -50,6 +50,11 @@ export function normalizeProfile(value: unknown): UserProfile {
     ...defaults,
     id: typeof legacy.id === "number" ? legacy.id : 1,
     fullName: String(legacy.fullName ?? legacy.name ?? ""),
+    avatarDataUrl: typeof legacy.avatarDataUrl === "string" &&
+      legacy.avatarDataUrl.length <= 400_000 &&
+      /^data:image\/webp;base64,[a-z0-9+/]+=*$/i.test(legacy.avatarDataUrl)
+      ? legacy.avatarDataUrl
+      : null,
     studentId: String(legacy.studentId ?? ""),
     schoolName: String(legacy.schoolName ?? legacy.school ?? ""),
     course: String(legacy.course ?? ""),
