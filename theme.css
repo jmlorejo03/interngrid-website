@@ -686,7 +686,7 @@ html[data-theme="dark"] .report-range-error { color: #f0a69d; }
   .account-menu-copy { display: none; }
   .account-menu > summary { gap: 0; }
   .account-menu > summary .chevron { display: none; }
-  .account-menu-popover { right: -2px; width: min(250px, calc(100vw - 28px)); }
+  .account-menu-popover { right: 0; width: min(250px, calc(100vw - 32px)); max-height: calc(100dvh - 80px); overflow-y: auto; }
 }
 
 .icon-settings::before { content: "⚙"; font-size: 15px; }
@@ -697,6 +697,48 @@ html[data-theme="dark"] .settings-account-card { background: var(--surface-muted
 html[data-theme="dark"] .settings-reset-row { border-color: color-mix(in srgb, #d58070 30%, var(--line)); background: color-mix(in srgb, #a54f42 8%, var(--surface)); }
 html[data-theme="dark"] .button-danger { border-color: #70463f; background: #352624; color: #efb2a7; }
 html[data-theme="dark"] .button-danger:hover { background: #422b28; }
+
+.setup-later-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; padding: 14px 17px; border: 1px solid color-mix(in srgb, var(--green) 18%, var(--line)); border-radius: 14px; background: linear-gradient(110deg, var(--green-pale), var(--surface) 78%); box-shadow: var(--shadow); }
+.setup-later-card > div { display: grid; gap: 4px; }
+.setup-later-card strong { color: var(--ink); font-size: 13px; }
+.setup-later-card span { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.setup-later-card .button { flex: 0 0 auto; }
+.signout-dialog { max-width: 420px; }
+.signout-dialog .eyebrow { margin-top: 2px; }
+.signout-dialog .dialog-subtitle { margin-bottom: 22px; }
+.toast.placement-confirmation { display: flex; align-items: center; gap: 12px; padding: 15px 18px; border-color: color-mix(in srgb, var(--green) 35%, var(--brand-secondary)); background: linear-gradient(120deg, var(--brand-pale), var(--brand-secondary-pale)); color: var(--ink); }
+.toast.placement-confirmation.visible { animation: placement-toast-pop .36s cubic-bezier(.18, .8, .25, 1.25) both; }
+.placement-toast-icon { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 12px; background: var(--green); color: #fff; font-size: 19px; font-weight: 800; }
+.placement-toast-copy { display: grid; gap: 3px; }
+.placement-toast-copy strong { color: var(--ink); font-size: 13px; }
+.placement-toast-copy > span { color: var(--muted); font-size: 11px; line-height: 1.45; }
+@keyframes placement-toast-pop { 0% { opacity: 0; transform: translateY(12px) scale(.91); } 75% { opacity: 1; transform: translateY(-2px) scale(1.015); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+html[data-theme] .soft-badge,
+html[data-theme] .week-summary-icon { background: var(--brand-secondary-soft); color: var(--brand-secondary-ink); }
+html[data-theme] .week-icon,
+html[data-theme] .nudge-spark,
+html[data-theme] .placement-icon { color: var(--brand-secondary-ink); }
+html[data-theme] .nudge-spark,
+html[data-theme] .placement-icon { background: var(--brand-secondary-soft); }
+html[data-theme] .nudge-card { border-color: color-mix(in srgb, var(--brand-secondary) 22%, var(--line)); background: var(--brand-secondary-pale); }
+html[data-theme] .company-status.expiring,
+html[data-theme] .company-status.verify { border-color: color-mix(in srgb, var(--brand-secondary) 28%, var(--line)); background: var(--brand-secondary-soft); color: var(--brand-secondary-ink); }
+html[data-theme="dark"] .soft-badge,
+html[data-theme="dark"] .week-summary-icon,
+html[data-theme="dark"] .nudge-spark,
+html[data-theme="dark"] .placement-icon,
+html[data-theme="dark"] .company-status.expiring,
+html[data-theme="dark"] .company-status.verify { background: var(--brand-secondary-soft); color: var(--brand-secondary-ink); }
+html[data-theme="dark"] .nudge-card,
+html[data-theme="dark"] .setup-later-card { border-color: var(--line); background: linear-gradient(115deg, var(--brand-secondary-pale), var(--surface) 86%); }
+html[data-theme="dark"] .settings-tabs { border-color: var(--line); background: var(--surface-muted); }
+html[data-theme="dark"] .settings-tab.active { background: var(--surface); color: var(--brand-secondary-ink); box-shadow: 0 2px 9px rgb(0 0 0 / 20%); }
+html[data-theme="dark"] .toast.placement-confirmation { border-color: color-mix(in srgb, var(--green) 28%, var(--line)); background: linear-gradient(120deg, var(--surface-muted), var(--surface)); }
+
+@media (max-width: 680px) {
+  .setup-later-card { align-items: stretch; flex-direction: column; padding: 14px; }
+  .setup-later-card .button { width: 100%; }
+}
 
 @media (max-width: 380px) {
   .page-intro-actions { gap: 4px; }

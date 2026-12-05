@@ -12,7 +12,7 @@ import {
   type UserProfile,
   type WorkspacePayload,
 } from "./models";
-import { createEmptyWorkspace, isWorkspaceConfigured, loadLocalWorkspace, newSyncId, saveLocalWorkspace } from "./workspace";
+import { clearLocalWorkspace, createEmptyWorkspace, isWorkspaceConfigured, loadLocalWorkspace, newSyncId, saveLocalWorkspace } from "./workspace";
 import { signInWithGoogle, signOut, supabase, supabaseConfigError } from "./supabase";
 import { recordDeletion, replaceSyncedWorkspace, synchronizeWorkspace } from "./sync";
 
@@ -39,10 +39,10 @@ let identity: User | null = null;
 let activeSessionMode: "guest" | "google" | null = null;
 let currentView = "dashboard";
 let setupStep: "profile" | "company" = "profile";
+type SettingsTab = "profile" | "ojt" | "appearance" | "account";
+let settingsTab: SettingsTab = "profile";
 let selectedAccent: number = ACCENTS[0].value;
-let setupWorkDays = new Set([1, 2, 3, 4, 5]);
 let settingsWorkDays = new Set([1, 2, 3, 4, 5]);
-let setupBreakPresets = new Set(DEFAULT_BREAK_PRESETS);
 let settingsBreakPresets = new Set(DEFAULT_BREAK_PRESETS);
 let selectedSetupCompany = "";
 let selectedDirectoryCompany = "";
@@ -159,11 +159,21 @@ function companyListings(): CompanyListing[] {
 
 function showToast(message: string, isError = false): void {
   const toast = $("#toast");
+  toast.classList.remove("placement-confirmation");
   toast.textContent = message;
   toast.classList.toggle("error", isError);
   toast.classList.add("visible");
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 3800);
+}
+
+function showPlacementConfirmation(companyName: string): void {
+  const toast = $("#toast");
+  toast.classList.remove("error");
+  toast.classList.add("placement-confirmation", "visible");
+  toast.innerHTML = `<span class="placement-toast-icon" aria-hidden="true">✓</span><span class="placement-toast-copy"><strong>Placement added</strong><span>${escapeHtml(companyName)} is now your active OJT company.</span></span>`;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("visible", "placement-confirmation"), 4600);
 }
 
 function loadActiveSessionMode(): void {
@@ -233,7 +243,10 @@ function scheduleSync(): void {
     return;
   }
   window.clearTimeout(syncTimer);
-  syncTimer = window.setTimeout(() => void syncWorkspace(), 1200);
+  syncTimer = window.setTimeout(() => {
+    syncTimer = undefined;
+    void syncWorkspace();
+  }, 1200);
 }
 
 async function syncWorkspace(): Promise<void> {
@@ -265,6 +278,13 @@ function applyTheme(): void {
   document.documentElement.style.setProperty("--brand-dark", darken(color.css, dark ? 0.28 : 0.2));
   document.documentElement.style.setProperty("--brand-soft", `color-mix(in srgb, ${color.css} ${dark ? 10 : 12}%, ${dark ? "#1a201d" : "white"})`);
   document.documentElement.style.setProperty("--brand-pale", `color-mix(in srgb, ${color.css} ${dark ? 4 : 6}%, ${dark ? "#111714" : "white"})`);
+  document.documentElement.style.setProperty("--brand-secondary", color.secondaryCss);
+  document.documentElement.style.setProperty("--brand-secondary-dark", darken(color.secondaryCss, dark ? 0.08 : 0.22));
+  document.documentElement.style.setProperty("--brand-secondary-ink", dark
+    ? `color-mix(in srgb, ${color.secondaryCss} 60%, white)`
+    : darken(color.secondaryCss, 0.3));
+  document.documentElement.style.setProperty("--brand-secondary-soft", `color-mix(in srgb, ${color.secondaryCss} ${dark ? 14 : 11}%, ${dark ? "#1a201d" : "#ffffff"})`);
+  document.documentElement.style.setProperty("--brand-secondary-pale", `color-mix(in srgb, ${color.secondaryCss} ${dark ? 7 : 6}%, ${dark ? "#121815" : "#f7f8f6"})`);
   document.documentElement.style.setProperty("--theme-canvas", dark
     ? `color-mix(in srgb, ${color.css} 4%, #101412)`
     : `color-mix(in srgb, ${color.css} 4%, #f5f7f5)`);
@@ -302,9 +322,8 @@ function persistPreferenceUpdate(patch: Partial<Pick<UserProfile, "themeMode" | 
   else persistWorkspace();
 }
 
-function saveBreakPreferences(context: "setup" | "settings"): void {
-  const presets = context === "setup" ? setupBreakPresets : settingsBreakPresets;
-  persistPreferenceUpdate({ breakPresets: [...presets].sort((a, b) => a - b) });
+function saveBreakPreferences(): void {
+  persistPreferenceUpdate({ breakPresets: [...settingsBreakPresets].sort((a, b) => a - b) });
 }
 
 function renderAccount(): void {
@@ -561,7 +580,7 @@ function renderSetup(): void {
   $("#setup-eyebrow").textContent = setupStep === "profile" ? "LET’S MAKE THIS YOURS" : "YOUR NEXT STEP";
   $("#setup-title").textContent = setupStep === "profile" ? "Start with the basics." : "Choose a place to grow.";
   $("#setup-subtitle").textContent = setupStep === "profile"
-    ? "A few details help shape your training plan. You can update everything later."
+    ? "Answer four quick profile questions. Set your schedule and OJT goal in Settings later."
     : "Browse the MOA partner directory and add placement details—or choose later.";
   $$(".setup-step").forEach((section) => section.classList.toggle("active", section.dataset.setupStep === setupStep));
   if (setupStep === "profile") {
@@ -569,95 +588,30 @@ function renderSetup(): void {
     $("#setup-student-id").value = profile.studentId;
     $("#setup-school").value = profile.schoolName;
     $("#setup-course").value = profile.course;
-    $("#setup-target-hours").value = String(profile.targetHours);
-    $("#setup-start-date").value = profile.targetStartDate ?? "";
-    $("#setup-shift-start").value = profile.shiftStart;
-    $("#setup-shift-end").value = profile.shiftEnd;
-    $("#setup-theme-mode").value = profile.themeMode;
-    setupWorkDays = new Set(profile.workDays);
-    setupBreakPresets = new Set(profile.breakPresets);
-    selectedAccent = profile.accentColor;
-    $$<HTMLInputElement>('input[name="setup-time-format"]').forEach((input) => { input.checked = (input.value === "24") === profile.use24HourFormat; });
-    applyTimeInputLocale(profile.use24HourFormat);
-    renderQuickHourChips();
-    renderWorkdayOptions("setup");
-    renderBreakOptions("setup");
-    renderAccentSwatches("setup-accent-swatches");
-    renderScheduleEstimate("setup");
-    renderDtrMiniPreview();
   } else {
     populateCompanyFilters("setup");
     renderSetupCompanies();
   }
 }
 
-function renderQuickHourChips(): void {
-  const selected = Number($("#setup-target-hours").value);
-  $("#target-hour-chips").innerHTML = [300, 486, 500, 600].map((hours) => `<button type="button" class="quick-chip${selected === hours ? " selected" : ""}" data-target-hours="${hours}">${hours} hrs</button>`).join("");
-}
-
-function renderWorkdayOptions(context: "setup" | "settings"): void {
-  const days = context === "setup" ? setupWorkDays : settingsWorkDays;
-  const presetRoot = context === "setup" ? $("#workday-presets") : $("#settings-workday-presets");
-  const toggleRoot = context === "setup" ? $("#weekday-toggles") : $("#settings-weekday-toggles");
+function renderWorkdayOptions(): void {
+  const days = settingsWorkDays;
   const presets = [
     { name: "Weekdays", values: [1, 2, 3, 4, 5] },
     { name: "Mon–Sat", values: [1, 2, 3, 4, 5, 6] },
     { name: "Every day", values: [1, 2, 3, 4, 5, 6, 7] },
   ];
-  presetRoot.innerHTML = presets.map((preset) => `<button type="button" class="quick-chip${preset.values.every((day) => days.has(day)) && preset.values.length === days.size ? " selected" : ""}" data-workday-preset="${preset.name}" data-workday-context="${context}">${preset.name}</button>`).join("");
-  toggleRoot.innerHTML = WEEKDAY_LABELS.map((label, index) => `<button type="button" class="weekday-toggle${days.has(index + 1) ? " selected" : ""}" data-weekday="${index + 1}" data-workday-context="${context}">${label}</button>`).join("");
+  $("#settings-workday-presets").innerHTML = presets.map((preset) => `<button type="button" class="quick-chip${preset.values.every((day) => days.has(day)) && preset.values.length === days.size ? " selected" : ""}" data-workday-preset="${preset.name}">${preset.name}</button>`).join("");
+  $("#settings-weekday-toggles").innerHTML = WEEKDAY_LABELS.map((label, index) => `<button type="button" class="weekday-toggle${days.has(index + 1) ? " selected" : ""}" data-weekday="${index + 1}">${label}</button>`).join("");
 }
 
-function renderBreakOptions(context: "setup" | "settings"): void {
-  const selected = context === "setup" ? setupBreakPresets : settingsBreakPresets;
-  const root = context === "setup" ? $("#break-preset-toggles") : $("#settings-break-presets");
-  root.innerHTML = [0, 15, 30, 45, 60, 90, ...[...selected].filter((value) => ![0, 15, 30, 45, 60, 90].includes(value))].sort((a, b) => a - b).map((minutes) => `<button type="button" class="break-chip${selected.has(minutes) ? " selected" : ""}" data-break-preset="${minutes}" data-break-context="${context}">${minutes === 0 ? "0m" : `${minutes}m`}${minutes > 90 ? `<span data-remove-break="${minutes}" data-break-context="${context}" aria-label="Remove ${minutes} minute break">×</span>` : ""}</button>`).join("");
+function renderBreakOptions(): void {
+  const selected = settingsBreakPresets;
+  $("#settings-break-presets").innerHTML = [0, 15, 30, 45, 60, 90, ...[...selected].filter((value) => ![0, 15, 30, 45, 60, 90].includes(value))].sort((a, b) => a - b).map((minutes) => `<button type="button" class="break-chip${selected.has(minutes) ? " selected" : ""}" data-break-preset="${minutes}">${minutes === 0 ? "0m" : `${minutes}m`}${minutes > 90 ? `<span data-remove-break="${minutes}" aria-label="Remove ${minutes} minute break">×</span>` : ""}</button>`).join("");
 }
 
 function renderAccentSwatches(containerId: string): void {
   $(`#${containerId}`).innerHTML = ACCENTS.map((accent) => `<button type="button" class="accent-swatch${selectedAccent === accent.value ? " selected" : ""}" data-accent="${accent.value}" title="${accent.name}" aria-label="${accent.name}" aria-pressed="${selectedAccent === accent.value}" style="--swatch:${accent.css}"><span>✓</span></button>`).join("");
-}
-
-function renderScheduleEstimate(context: "setup" | "settings"): void {
-  const profile = workspace.profile;
-  const start = $("#setup-shift-start").value;
-  const end = $("#setup-shift-end").value;
-  const hours = Number($("#setup-target-hours").value);
-  const breaks = [...(context === "setup" ? setupBreakPresets : settingsBreakPresets)];
-  const breakMinutes = breaks.includes(60) ? 60 : (breaks[0] ?? profile.defaultBreakMins);
-  const net = clockMinutes(end) - clockMinutes(start) - (Number.isFinite(breakMinutes) ? breakMinutes : 60);
-  const dailyNet = Math.max(0, net);
-  $("#daily-net-hours").textContent = `${(dailyNet / 60).toFixed(1)} net hrs/day`;
-  const days = context === "setup" ? setupWorkDays : settingsWorkDays;
-  const count = dailyNet > 0 && days.size > 0 ? Math.ceil(hours * 60 / dailyNet) : 0;
-  let date = parseLocalDate($("#setup-start-date").value);
-  if (!date || count <= 0) {
-    $("#completion-estimate").textContent = "Add a start date and a valid daily schedule for a projected completion estimate.";
-    return;
-  }
-  let remaining = count;
-  while (remaining > 0) {
-    const weekDay = date.getDay() || 7;
-    if (days.has(weekDay)) remaining--;
-    if (remaining > 0) date.setDate(date.getDate() + 1);
-  }
-  $("#completion-estimate").textContent = `About ${count} workdays · projected completion ${formatDate(localDateKey(date), { month: "long", day: "numeric", year: "numeric" })}.`;
-}
-
-function renderDtrMiniPreview(): void {
-  const name = $("#setup-full-name").value.trim();
-  $("#setup-preview-name").textContent = name || "Guest workspace";
-  $("#setup-preview-avatar").textContent = name ? initials(name) : "IG";
-  $("#setup-preview-course").textContent = $("#setup-course").value.trim() || "Course / program not set";
-  const selectedFormat = $('input[name="setup-time-format"]:checked') as HTMLInputElement | null;
-  const use24Hour = selectedFormat?.value === "24";
-  $("#setup-preview-clock-in").textContent = formatClockValue($("#setup-shift-start").value, use24Hour);
-  $("#setup-preview-clock-out").textContent = formatClockValue($("#setup-shift-end").value, use24Hour);
-  const breaks = [...setupBreakPresets].sort((a, b) => a - b);
-  const breakMins = breaks.includes(60) ? 60 : (breaks[0] ?? 0);
-  const net = Math.max(0, clockMinutes($("#setup-shift-end").value) - clockMinutes($("#setup-shift-start").value) - breakMins);
-  $("#setup-preview-net").textContent = `${(net / 60).toFixed(1)} hrs`;
 }
 
 function populateCompanyFilters(context: "setup" | "workspace"): void {
@@ -728,8 +682,8 @@ function renderSettings(): void {
   settingsWorkDays = new Set(profile.workDays);
   settingsBreakPresets = new Set(profile.breakPresets);
   selectedAccent = profile.accentColor;
-  renderWorkdayOptions("settings");
-  renderBreakOptions("settings");
+  renderWorkdayOptions();
+  renderBreakOptions();
   renderAccentSwatches("profile-accent-swatches");
   $("#profile-break").innerHTML = breakOptionsMarkup(profile.defaultBreakMins);
   $("#profile-break").value = String(profile.defaultBreakMins);
@@ -737,6 +691,34 @@ function renderSettings(): void {
   $("#settings-storage-note").textContent = identity
     ? `Signed in as ${identity.email}. Workspace updates sync to your private Supabase workspace.`
     : "This guest workspace is saved on this browser. Sign in with Google to back it up and sync across sessions.";
+  setSettingsTab(settingsTab);
+}
+
+function setSettingsTab(tab: SettingsTab, moveFocus = false): void {
+  settingsTab = tab;
+  $$<HTMLButtonElement>("[data-settings-tab]").forEach((button) => {
+    const selected = button.dataset.settingsTab === tab;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    if (selected && moveFocus) button.focus();
+  });
+  $$<HTMLElement>("[data-settings-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.settingsPanel !== tab;
+  });
+}
+
+function handleSettingsTabKeydown(event: KeyboardEvent): void {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const tabs: SettingsTab[] = ["profile", "ojt", "appearance", "account"];
+  const currentIndex = tabs.indexOf(settingsTab);
+  const nextIndex = event.key === "Home"
+    ? 0
+    : event.key === "End"
+      ? tabs.length - 1
+      : (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+  setSettingsTab(tabs[nextIndex]!, true);
 }
 
 function renderReport(): void {
@@ -992,13 +974,6 @@ async function downloadPdf(): Promise<void> {
   }
 }
 
-function updateSetupSchedule(): void {
-  const selectedFormat = $('input[name="setup-time-format"]:checked') as HTMLInputElement | null;
-  applyTimeInputLocale(selectedFormat?.value === "24");
-  renderScheduleEstimate("setup");
-  renderDtrMiniPreview();
-}
-
 function applyTimeInputLocale(use24Hour = workspace.profile.use24HourFormat): void {
   const locale = use24Hour ? "en-GB" : "en-US";
   $$<HTMLInputElement>('input[type="time"]').forEach((input) => { input.lang = locale; });
@@ -1026,29 +1001,11 @@ function renderLandingPreview(): void {
 
 function updateProfileAndContinue(): void {
   const name = $("#setup-full-name").value.trim();
-  const targetHours = Number($("#setup-target-hours").value);
-  const shiftStart = $("#setup-shift-start").value;
-  const shiftEnd = $("#setup-shift-end").value;
   if (!name) {
     $("#setup-full-name").focus();
     showToast("Add your full name to continue.", true);
     return;
   }
-  if (!Number.isFinite(targetHours) || targetHours < 1 || targetHours > 10000) {
-    $("#setup-target-hours").focus();
-    showToast("Choose a training goal between 1 and 10,000 hours.", true);
-    return;
-  }
-  if (clockMinutes(shiftEnd) <= clockMinutes(shiftStart)) {
-    $("#setup-shift-end").focus();
-    showToast("Your shift end time must be later than its start time.", true);
-    return;
-  }
-  if (setupWorkDays.size === 0) {
-    showToast("Choose at least one workday.", true);
-    return;
-  }
-  const selectedFormat = $('input[name="setup-time-format"]:checked') as HTMLInputElement | null;
   const now = new Date().toISOString();
   workspace.profile = {
     ...workspace.profile,
@@ -1056,16 +1013,6 @@ function updateProfileAndContinue(): void {
     studentId: $("#setup-student-id").value.trim(),
     schoolName: $("#setup-school").value.trim(),
     course: $("#setup-course").value.trim(),
-    targetHours,
-    defaultBreakMins: setupBreakPresets.has(60) ? 60 : [...setupBreakPresets][0] ?? 0,
-    workDays: [...setupWorkDays].sort((a, b) => a - b),
-    shiftStart,
-    shiftEnd,
-    targetStartDate: $("#setup-start-date").value || null,
-    themeMode: $("#setup-theme-mode").value as ThemeMode,
-    accentColor: selectedAccent,
-    use24HourFormat: selectedFormat?.value === "24",
-    breakPresets: [...setupBreakPresets].sort((a, b) => a - b),
     updatedAt: now,
   };
   if (!persistWorkspace()) return;
@@ -1107,7 +1054,7 @@ function attachPlacement(
   scheduleSync();
   setScreen("workspace");
   showView("dashboard");
-  showToast(`${company.name} is now your OJT placement.`);
+  showPlacementConfirmation(company.name);
 }
 
 function openCustomCompanyDialog(): void {
@@ -1563,16 +1510,67 @@ async function beginGoogleSignIn(): Promise<void> {
   }
 }
 
-async function exitAccount(): Promise<void> {
+function exitAccount(): void {
+  if (!identity) return;
+  $("#account-menu").removeAttribute("open");
+  $("#signout-dialog").showModal();
+}
+
+async function confirmSignOut(): Promise<void> {
+  const confirmButton = $("#confirm-sign-out") as HTMLButtonElement;
+  const previousLabel = confirmButton.textContent ?? "Yes, sign out";
+  confirmButton.disabled = true;
+  confirmButton.textContent = "Signing out…";
+  const needsSync = identity !== null && (syncTimer !== undefined || syncStatus !== "synced" || syncInFlight !== null);
+  window.clearTimeout(syncTimer);
+  syncTimer = undefined;
   try {
-    await signOut();
+    if (needsSync) {
+      if (syncInFlight) await syncInFlight;
+      else await syncWorkspace();
+      if (syncStatus === "error") throw new Error("Your latest changes could not be synced. Resolve the sync issue and try again.");
+    }
+    const previousWorkspace = workspace;
+    clearLocalWorkspace();
+    try {
+      await signOut();
+    } catch (signOutError) {
+      try {
+        saveLocalWorkspace(previousWorkspace);
+      } catch (restoreError) {
+        throw new Error(`Sign-out failed (${String(signOutError)}), and the local workspace could not be restored (${String(restoreError)}).`);
+      }
+      throw signOutError;
+    }
     identity = null;
-    saveActiveSessionMode(isConfigured() ? "guest" : null);
+    authPending = false;
+    workspace = createEmptyWorkspace();
+    selectedAccent = ACCENTS[0].value;
+    currentView = "dashboard";
+    setupStep = "profile";
+    settingsWorkDays = new Set([1, 2, 3, 4, 5]);
+    settingsBreakPresets = new Set(DEFAULT_BREAK_PRESETS);
+    selectedSetupCompany = "";
+    selectedDirectoryCompany = "";
+    historyDateFilter = null;
+    editingShiftId = null;
+    editingTaskId = null;
+    pendingTaskPhoto = null;
+    settingsTab = "profile";
+    landingTargetHours = 486;
+    landingUses24Hour = false;
+    lastHandledAuthUserId = null;
+    applyTheme();
+    $("#signout-dialog").close();
+    saveActiveSessionMode(null);
     setSyncStatus("local");
-    routeForCurrentState();
-    showToast("You’re signed out. This browser workspace remains available.");
+    setScreen("landing");
+    showToast("You’re signed out. This browser is ready for a fresh workspace.");
   } catch (error) {
     showToast(`Could not sign out: ${error instanceof Error ? error.message : String(error)}`, true);
+  } finally {
+    confirmButton.disabled = false;
+    confirmButton.textContent = previousLabel;
   }
 }
 
@@ -1621,58 +1619,49 @@ function showView(view: string): void {
   if (view === "settings") renderSettings();
 }
 
-function setWorkdayPreset(context: "setup" | "settings", preset: string): void {
+function setWorkdayPreset(preset: string): void {
   const presets: Record<string, number[]> = {
     Weekdays: [1, 2, 3, 4, 5],
     "Mon–Sat": [1, 2, 3, 4, 5, 6],
     "Every day": [1, 2, 3, 4, 5, 6, 7],
   };
   if (!presets[preset]) return;
-  if (context === "setup") setupWorkDays = new Set(presets[preset]);
-  else settingsWorkDays = new Set(presets[preset]);
-  renderWorkdayOptions(context);
-  if (context === "setup") renderScheduleEstimate(context);
+  settingsWorkDays = new Set(presets[preset]);
+  renderWorkdayOptions();
 }
 
-function toggleWorkday(context: "setup" | "settings", day: number): void {
-  const days = context === "setup" ? setupWorkDays : settingsWorkDays;
-  if (days.has(day)) days.delete(day);
-  else days.add(day);
-  renderWorkdayOptions(context);
-  if (context === "setup") renderScheduleEstimate(context);
+function toggleWorkday(day: number): void {
+  if (settingsWorkDays.has(day)) settingsWorkDays.delete(day);
+  else settingsWorkDays.add(day);
+  renderWorkdayOptions();
 }
 
-function toggleBreakPreset(context: "setup" | "settings", minutes: number): void {
-  const presets = context === "setup" ? setupBreakPresets : settingsBreakPresets;
-  if (presets.has(minutes)) {
-    if (presets.size === 1) {
+function toggleBreakPreset(minutes: number): void {
+  if (settingsBreakPresets.has(minutes)) {
+    if (settingsBreakPresets.size === 1) {
       showToast("Keep at least one break option available.", true);
       return;
     }
-    presets.delete(minutes);
+    settingsBreakPresets.delete(minutes);
   } else {
-    presets.add(minutes);
+    settingsBreakPresets.add(minutes);
   }
-  saveBreakPreferences(context);
-  renderBreakOptions(context);
-  if (context === "setup") renderScheduleEstimate(context);
-  if (context === "setup") renderDtrMiniPreview();
+  saveBreakPreferences();
+  renderBreakOptions();
 }
 
-function addCustomBreak(context: "setup" | "settings"): void {
-  const selector = context === "setup" ? "#custom-break-minutes" : "#settings-custom-break";
-  const input = $(selector) as HTMLInputElement;
+function addCustomBreak(): void {
+  const input = $("#settings-custom-break") as HTMLInputElement;
   const value = Number(input.value);
   if (!Number.isInteger(value) || value < 0 || value > 720) {
     showToast("Enter a whole break duration between 0 and 720 minutes.", true);
     input.focus();
     return;
   }
-  (context === "setup" ? setupBreakPresets : settingsBreakPresets).add(value);
-  saveBreakPreferences(context);
+  settingsBreakPresets.add(value);
+  saveBreakPreferences();
   input.value = "";
-  renderBreakOptions(context);
-  if (context === "setup") renderScheduleEstimate(context);
+  renderBreakOptions();
 }
 
 function handleDelegatedClick(event: Event): void {
@@ -1778,44 +1767,33 @@ function handleDelegatedClick(event: Event): void {
     }
     return;
   }
-  const hourChip = target.closest<HTMLElement>("[data-target-hours]");
-  if (hourChip) {
-    $("#setup-target-hours").value = hourChip.dataset.targetHours ?? "486";
-    renderQuickHourChips();
-    updateSetupSchedule();
-    return;
-  }
   const workdayPreset = target.closest<HTMLElement>("[data-workday-preset]");
   if (workdayPreset) {
-    setWorkdayPreset(workdayPreset.dataset.workdayContext as "setup" | "settings", workdayPreset.dataset.workdayPreset ?? "");
+    setWorkdayPreset(workdayPreset.dataset.workdayPreset ?? "");
     return;
   }
   const weekday = target.closest<HTMLElement>("[data-weekday]");
   if (weekday) {
-    toggleWorkday(weekday.dataset.workdayContext as "setup" | "settings", Number(weekday.dataset.weekday));
+    toggleWorkday(Number(weekday.dataset.weekday));
     return;
   }
   const breakPreset = target.closest<HTMLElement>("[data-break-preset]");
   const removeBreak = target.closest<HTMLElement>("[data-remove-break]");
   if (removeBreak) {
     event.stopPropagation();
-    const context = removeBreak.dataset.breakContext as "setup" | "settings";
-    const presets = context === "setup" ? setupBreakPresets : settingsBreakPresets;
-    presets.delete(Number(removeBreak.dataset.removeBreak));
-    saveBreakPreferences(context);
-    renderBreakOptions(context);
-    if (context === "setup") renderScheduleEstimate(context);
+    settingsBreakPresets.delete(Number(removeBreak.dataset.removeBreak));
+    saveBreakPreferences();
+    renderBreakOptions();
     return;
   }
   if (breakPreset) {
-    toggleBreakPreset(breakPreset.dataset.breakContext as "setup" | "settings", Number(breakPreset.dataset.breakPreset));
+    toggleBreakPreset(Number(breakPreset.dataset.breakPreset));
     return;
   }
   const accent = target.closest<HTMLElement>("[data-accent]");
   if (accent) {
     selectedAccent = Number(accent.dataset.accent);
     persistPreferenceUpdate({ accentColor: selectedAccent });
-    renderAccentSwatches("setup-accent-swatches");
     renderAccentSwatches("profile-accent-swatches");
     applyTheme();
   }
@@ -1823,20 +1801,10 @@ function handleDelegatedClick(event: Event): void {
 
 function updateAccountActions(): void {
   $$<HTMLButtonElement>("[data-google-sign-in]").forEach((button) => button.addEventListener("click", () => void beginGoogleSignIn()));
-  $("#account-auth-action").addEventListener("click", async () => {
+  $("#account-auth-action").addEventListener("click", () => {
     $("#account-menu").removeAttribute("open");
-    if (identity) {
-      try {
-        await signOut();
-        identity = null;
-        saveActiveSessionMode(isConfigured() ? "guest" : null);
-        await beginGoogleSignIn();
-      } catch (error) {
-        showToast(`Could not switch accounts: ${error instanceof Error ? error.message : String(error)}`, true);
-      }
-    } else {
-      await beginGoogleSignIn();
-    }
+    if (identity) exitAccount();
+    else void beginGoogleSignIn();
   });
   $("#sign-out-action").addEventListener("click", () => void exitAccount());
 }
@@ -1865,25 +1833,15 @@ function bindEvents(): void {
     renderSetup();
   });
   $("#choose-later").addEventListener("click", completeSetupWithoutPlacement);
-  $("#setup-form").addEventListener("input", (event) => {
-    const target = event.target;
-    if (target instanceof HTMLInputElement && target.id === "setup-target-hours") renderQuickHourChips();
-    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) updateSetupSchedule();
-  });
   $("#setup-form").addEventListener("submit", (event) => event.preventDefault());
   $("#custom-company-form").addEventListener("submit", (event) => saveCustomCompany(event as SubmitEvent));
   $("#cancel-custom-company").addEventListener("click", () => $("#custom-company-dialog").close());
   $("#quick-task-form").addEventListener("submit", (event) => addQuickTask(event as SubmitEvent));
-  $("#setup-theme-mode").addEventListener("change", () => {
-    persistPreferenceUpdate({ themeMode: $("#setup-theme-mode").value as ThemeMode });
-    applyTheme();
-  });
   $("#profile-theme-mode").addEventListener("change", () => {
     persistPreferenceUpdate({ themeMode: $("#profile-theme-mode").value as ThemeMode });
     applyTheme();
   });
-  $("#add-custom-break").addEventListener("click", () => addCustomBreak("setup"));
-  $("#settings-add-break").addEventListener("click", () => addCustomBreak("settings"));
+  $("#settings-add-break").addEventListener("click", addCustomBreak);
   $("#company-search").addEventListener("input", renderDirectory);
   $("#company-area-filter").addEventListener("change", renderDirectory);
   $("#industry-filter").addEventListener("change", renderDirectory);
@@ -1893,19 +1851,21 @@ function bindEvents(): void {
   $("#setup-area-filter").addEventListener("change", renderSetupCompanies);
   $("#setup-industry-filter").addEventListener("change", renderSetupCompanies);
   $("#profile-form").addEventListener("submit", (event) => saveSettings(event as SubmitEvent));
+  $$<HTMLButtonElement>("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
+    setSettingsTab(button.dataset.settingsTab as SettingsTab);
+  }));
+  $("[role=tablist]").addEventListener("keydown", (event) => handleSettingsTabKeydown(event as KeyboardEvent));
   $("#settings-account-action").addEventListener("click", () => void beginGoogleSignIn());
   $("#settings-sign-out").addEventListener("click", () => void exitAccount());
   $("#reset-workspace").addEventListener("click", () => void resetWorkspaceData());
+  $("#cancel-sign-out").addEventListener("click", () => $("#signout-dialog").close());
+  $("#confirm-sign-out").addEventListener("click", () => void confirmSignOut());
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => input.addEventListener("change", () => {
     persistPreferenceUpdate({ use24HourFormat: input.value === "24" });
     applyTimeInputLocale(input.value === "24");
     renderClock();
     if (currentView === "history") renderHistory();
     if (currentView === "reports") renderReport();
-  }));
-  $$<HTMLInputElement>('input[name="setup-time-format"]').forEach((input) => input.addEventListener("change", () => {
-    persistPreferenceUpdate({ use24HourFormat: input.value === "24" });
-    updateSetupSchedule();
   }));
   $("#task-form").addEventListener("submit", (event) => addTask(event as SubmitEvent));
   $("#task-dialog").addEventListener("close", () => { editingTaskId = null; });

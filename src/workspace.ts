@@ -155,6 +155,11 @@ export function saveLocalWorkspace(payload: WorkspacePayload): void {
   localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(payload));
 }
 
+export function clearLocalWorkspace(): void {
+  localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+  localStorage.removeItem(LEGACY_STORAGE_KEY);
+}
+
 export function isWorkspaceConfigured(profile: UserProfile): boolean {
   return profile.fullName.trim().length > 0 && profile.updatedAt !== null;
 }

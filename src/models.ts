@@ -110,12 +110,12 @@ export type SyncStatus = "local" | "syncing" | "synced" | "error";
 export const DEFAULT_ACCENT = 0xff087f73;
 
 export const ACCENTS = [
-  { name: "Emerald", value: 0xff087f73, css: "#087f73" },
-  { name: "Cobalt", value: 0xff2457c5, css: "#2457c5" },
-  { name: "Amber", value: 0xffe18a17, css: "#e18a17" },
-  { name: "Violet", value: 0xff7446b8, css: "#7446b8" },
-  { name: "Rose", value: 0xffce4568, css: "#ce4568" },
-  { name: "Cerulean", value: 0xff277aab, css: "#277aab" },
+  { name: "Emerald", value: 0xff087f73, css: "#087f73", secondaryCss: "#d18b53" },
+  { name: "Cobalt", value: 0xff2457c5, css: "#2457c5", secondaryCss: "#d89c3f" },
+  { name: "Amber", value: 0xffe18a17, css: "#e18a17", secondaryCss: "#345b9e" },
+  { name: "Violet", value: 0xff7446b8, css: "#7446b8", secondaryCss: "#38a98c" },
+  { name: "Rose", value: 0xffce4568, css: "#ce4568", secondaryCss: "#488c95" },
+  { name: "Cerulean", value: 0xff277aab, css: "#277aab", secondaryCss: "#d98668" },
 ] as const;
 
 export const DEFAULT_BREAK_PRESETS = [0, 15, 30, 45, 60, 90];
