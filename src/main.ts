@@ -10,9 +10,18 @@ import {
   type TaskEntry,
   type ThemeMode,
   type UserProfile,
+  type WorkspaceNotification,
   type WorkspacePayload,
 } from "./models";
-import { clearLocalWorkspace, createEmptyWorkspace, isWorkspaceConfigured, loadLocalWorkspace, newSyncId, saveLocalWorkspace } from "./workspace";
+import {
+  clearLocalWorkspace,
+  createEmptyWorkspace,
+  isWorkspaceConfigured,
+  loadLocalWorkspace,
+  newSyncId,
+  OJT_MILESTONE_PERCENTAGES,
+  saveLocalWorkspace,
+} from "./workspace";
 import { signInWithGoogle, signOut, supabase, supabaseConfigError } from "./supabase";
 import { recordDeletion, replaceSyncedWorkspace, synchronizeWorkspace } from "./sync";
 
@@ -21,6 +30,11 @@ const ACTIVE_SESSION_STORAGE_KEY = "interngrid.active-session.v1";
 const MAX_SOURCE_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_COMPRESSED_PHOTO_BYTES = 900 * 1024;
 const MAX_COMPRESSED_AVATAR_BYTES = 256 * 1024;
+const ENCOURAGEMENTS = [
+  "Good luck on today’s shift—you’ve got this!",
+  "One step closer to your goal. Have a great shift!",
+  "Show up, learn something, and make today count.",
+];
 type AppElement = HTMLElement &
   Pick<HTMLInputElement, "value" | "checked"> &
   Pick<HTMLButtonElement, "disabled"> &
@@ -60,6 +74,7 @@ let authSessionWork: Promise<void> | null = null;
 let landingTargetHours = 486;
 let landingUses24Hour = false;
 let pendingTaskPhoto: string | null = null;
+let reminderPermissionNoticeShiftId: string | null = null;
 
 const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/g, (char) => ({
   "&": "&amp;",
@@ -129,16 +144,25 @@ const workModeLabel = (value: string): string => {
   return normalized === "on-site" ? "On-site" : normalized === "remote" ? "Remote" : "Hybrid";
 };
 const activeShift = (): ShiftLog | undefined => workspace.shifts.find((shift) => shift.status === "active");
-const netShiftMinutes = (shift: ShiftLog, now = Date.now()): number => {
+const elapsedShiftMinutes = (shift: ShiftLog, now = Date.now()): number => {
   const start = parseDateTime(shift.timeIn)?.getTime();
   if (start === undefined) return 0;
   const end = shift.status === "active" ? now : (parseDateTime(shift.timeOut)?.getTime() ?? start);
-  const elapsed = Math.max(0, Math.floor((end - start) / 60_000));
+  return Math.max(0, Math.floor((end - start) / 60_000));
+};
+const deductedBreakMinutes = (shift: ShiftLog, now = Date.now()): number =>
+  Math.min(Math.max(0, shift.breakMins), elapsedShiftMinutes(shift, now));
+const netShiftMinutes = (shift: ShiftLog, now = Date.now()): number => {
+  const elapsed = elapsedShiftMinutes(shift, now);
   return Math.max(0, elapsed - Math.min(Math.max(0, shift.breakMins), elapsed));
 };
 const renderedMinutes = (): number => workspace.shifts.reduce((total, shift) => {
   return total + (shift.status === "completed" ? shift.netMinutes : netShiftMinutes(shift));
 }, 0);
+const completedShiftMinutes = (): number => workspace.shifts.reduce(
+  (total, shift) => total + (shift.status === "completed" ? shift.netMinutes : 0),
+  0,
+);
 const isConfigured = (): boolean => isWorkspaceConfigured(workspace.profile);
 const todayDateKey = (): string => localDateKey(new Date());
 const greetingName = (name: string): string => name.trim().split(/\s+/)[0]?.replace(/[.,!?;:]+$/g, "") ?? "";
@@ -319,7 +343,7 @@ function darken(hex: string, amount: number): string {
   return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function persistPreferenceUpdate(patch: Partial<Pick<UserProfile, "themeMode" | "accentColor" | "use24HourFormat" | "breakPresets">>): void {
+function persistPreferenceUpdate(patch: Partial<Pick<UserProfile, "themeMode" | "accentColor" | "use24HourFormat" | "breakPresets" | "shiftReminderEnabled">>): void {
   const configured = isConfigured();
   workspace.profile = {
     ...workspace.profile,
@@ -368,6 +392,97 @@ function renderAccount(): void {
   $("#settings-account-action").textContent = signedIn ? "Google connected" : authPending ? "Connecting…" : "Connect Google";
   $("#settings-account-action").disabled = signedIn || authPending;
   $("#settings-sign-out").hidden = !signedIn;
+  renderNotificationCenter();
+}
+
+function renderNotificationCenter(): void {
+  const notifications = [...workspace.notifications]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 20);
+  const count = notifications.length;
+  const badge = $("#notification-count");
+  badge.textContent = count > 9 ? "9+" : String(count);
+  badge.hidden = count === 0;
+  $("#notification-bell").setAttribute("aria-label", count ? `Notifications, ${count} recent` : "Notifications");
+  $("#notification-clear").hidden = count === 0;
+  $("#notification-list").innerHTML = notifications.length
+    ? notifications.map((notification) => `
+      <article class="notification-item ${notification.kind === "milestone" ? "is-milestone" : ""}">
+        <span class="notification-icon" aria-hidden="true">${notification.kind === "milestone" ? "✦" : "✓"}</span>
+        <div class="notification-copy">
+          <strong>${escapeHtml(notification.title)}</strong>
+          <p>${escapeHtml(notification.message)}</p>
+          <time datetime="${escapeHtml(notification.createdAt)}">${escapeHtml(formatDate(notification.createdAt, { month: "short", day: "numeric" }))} · ${escapeHtml(formatTime(notification.createdAt))}</time>
+        </div>
+      </article>`).join("")
+    : `<div class="notification-empty"><span aria-hidden="true">✦</span><strong>You’re all caught up</strong><p>Shift celebrations and OJT milestones will show up here.</p></div>`;
+}
+
+function addWorkspaceNotification(
+  kind: WorkspaceNotification["kind"],
+  title: string,
+  message: string,
+  createdAt = new Date().toISOString(),
+): void {
+  const clearTime = Date.parse(workspace.notificationsClearedAt ?? "");
+  const notificationTime = Date.parse(createdAt);
+  const safeCreatedAt = Number.isFinite(clearTime) && notificationTime <= clearTime
+    ? new Date(clearTime + 1).toISOString()
+    : createdAt;
+  const notification: WorkspaceNotification = { id: newSyncId(), kind, title, message, createdAt: safeCreatedAt };
+  workspace.notifications = [notification, ...workspace.notifications]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 20);
+}
+
+function seedReachedMilestones(): boolean {
+  const targetMinutes = Math.max(60, workspace.profile.targetHours * 60);
+  const reached = new Set(workspace.reachedMilestones);
+  for (const percentage of OJT_MILESTONE_PERCENTAGES) {
+    if (completedShiftMinutes() >= Math.ceil(targetMinutes * percentage / 100)) reached.add(percentage);
+  }
+  const updated = [...reached].sort((a, b) => a - b);
+  const changed = updated.length !== workspace.reachedMilestones.length ||
+    updated.some((percentage, index) => percentage !== workspace.reachedMilestones[index]);
+  if (changed) workspace.reachedMilestones = updated;
+  return changed;
+}
+
+function recordMilestoneCrossings(previousMinutes: number, currentMinutes: number): number[] {
+  const targetMinutes = Math.max(60, workspace.profile.targetHours * 60);
+  const reached = new Set(workspace.reachedMilestones);
+  const newlyReached: number[] = [];
+  for (const percentage of OJT_MILESTONE_PERCENTAGES) {
+    if (reached.has(percentage)) continue;
+    const threshold = Math.ceil(targetMinutes * percentage / 100);
+    if (previousMinutes >= threshold) {
+      reached.add(percentage);
+    } else if (currentMinutes >= threshold) {
+      reached.add(percentage);
+      newlyReached.push(percentage);
+      const total = formatHours(currentMinutes);
+      const remaining = formatHours(Math.max(0, targetMinutes - currentMinutes));
+      addWorkspaceNotification(
+        "milestone",
+        `${percentage}% of your OJT goal`,
+        `You’ve logged ${total} of ${workspace.profile.targetHours} hours. ${remaining} hours to go.`,
+      );
+    }
+  }
+  workspace.reachedMilestones = [...reached].sort((a, b) => a - b);
+  return newlyReached;
+}
+
+function clearNotifications(): void {
+  const latestNotificationTime = workspace.notifications.reduce(
+    (latest, notification) => Math.max(latest, Date.parse(notification.createdAt) || 0),
+    0,
+  );
+  const previousClearTime = Date.parse(workspace.notificationsClearedAt ?? "") || 0;
+  workspace.notifications = [];
+  workspace.notificationsClearedAt = new Date(Math.max(Date.now(), latestNotificationTime + 1, previousClearTime + 1)).toISOString();
+  scheduleSync();
+  renderNotificationCenter();
 }
 
 function renderWorkspace(): void {
@@ -435,17 +550,93 @@ function renderClock(): void {
   $("#live-pill").classList.toggle("is-live", Boolean(shift));
   $("#live-pill").innerHTML = shift ? "<i></i> In progress" : "<i></i> Ready";
   $("#clock-status").textContent = shift ? "SHIFT IN PROGRESS" : "READY WHEN YOU ARE";
-  $("#clock-title").textContent = shift ? elapsedTimer(netShiftMinutes(shift)) : "Start your workday";
+  $("#clock-title").textContent = shift ? elapsedTimer(shift) : "Start your workday";
   $("#clock-button-label").textContent = shift ? "Clock out" : "Clock in";
   $("#clock-button-symbol").textContent = shift ? "↙" : "↗";
   $("#clock-note").textContent = shift ? `Clocked in at ${formatTime(shift.timeIn)} · ${workModeLabel(shift.workMode)}` : "Your break time is deducted from the shift total.";
   $("#clock-note").classList.toggle("active-note", Boolean(shift));
+  if (shift) maybeSendDailyTargetReminder(shift);
 }
 
-function elapsedTimer(minutes: number): string {
-  const seconds = activeShift()
-    ? Math.max(0, Math.floor((Date.now() - new Date(activeShift()!.timeIn).getTime()) / 1000) - Math.min(activeShift()!.breakMins * 60, Math.floor((Date.now() - new Date(activeShift()!.timeIn).getTime()) / 1000)))
-    : Math.max(0, minutes) * 60;
+function scheduledDailyTargetMinutes(breakMins: number): number {
+  const scheduledMinutes = clockMinutes(workspace.profile.shiftEnd) - clockMinutes(workspace.profile.shiftStart);
+  return Math.max(0, scheduledMinutes - Math.max(0, breakMins));
+}
+
+function maybeSendDailyTargetReminder(shift: ShiftLog): void {
+  if (!workspace.profile.shiftReminderEnabled || shift.reminderSentAt) return;
+  if (!("Notification" in window) || Notification.permission !== "granted") {
+    const status = $("#shift-reminder-status");
+    if (status) status.textContent = "This workspace has the reminder enabled, but browser notifications are unavailable or blocked here.";
+    if (reminderPermissionNoticeShiftId !== shift.syncId) {
+      reminderPermissionNoticeShiftId = shift.syncId;
+      showToast("Your shift reminder is enabled, but this browser isn’t allowing notifications.", true);
+    }
+    return;
+  }
+  const targetMinutes = scheduledDailyTargetMinutes(shift.breakMins);
+  if (targetMinutes <= 0 || netShiftMinutes(shift) < targetMinutes) return;
+  const notificationTime = new Date().toISOString();
+  try {
+    new Notification("Daily OJT target reached", {
+      body: `You’ve reached your scheduled ${durationLabel(targetMinutes)} target for today. Great work!`,
+      icon: "/favicon.svg",
+      tag: `interngrid-shift-target-${shift.syncId}`,
+    });
+    shift.reminderSentAt = notificationTime;
+  } catch (error) {
+    shift.reminderSentAt = notificationTime;
+    showToast(`Could not show the shift reminder: ${error instanceof Error ? error.message : String(error)}`, true);
+  }
+  shift.updatedAt = notificationTime;
+  scheduleSync();
+}
+
+function setClockConfirmationDetails(rows: Array<[string, string]>): void {
+  $("#clock-confirm-details").innerHTML = rows.map(([label, value]) =>
+    `<div class="clock-confirm-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`,
+  ).join("");
+}
+
+function openClockInConfirmation(): void {
+  if (!workspace.profile.companyName.trim()) {
+    showToast("Add your OJT company before clocking in.", true);
+    return;
+  }
+  const now = new Date();
+  $("#clock-confirm-title").textContent = "Do you want to clock in?";
+  $("#clock-confirm-description").textContent = "Take a moment to check your shift details before starting.";
+  setClockConfirmationDetails([
+    ["Current time", formatTime(now.toISOString())],
+    ["Work mode", workModeLabel($("#work-mode").value)],
+    ["Break setting", `${$("#break-select").value} minutes`],
+  ]);
+  $("#clock-confirm-yes").textContent = "Yes, clock in";
+  $("#clock-confirm-dialog").showModal();
+}
+
+function openClockOutConfirmation(): void {
+  const shift = activeShift();
+  if (!shift) return;
+  const now = new Date();
+  const creditedMinutes = netShiftMinutes(shift, now.getTime());
+  const deductedMinutes = deductedBreakMinutes(shift, now.getTime());
+  $("#clock-confirm-title").textContent = "Do you want to clock out?";
+  $("#clock-confirm-description").textContent = "Review the time you’re about to save for this shift.";
+  setClockConfirmationDetails([
+    ["Clocked in", formatTime(shift.timeIn)],
+    ["Current time", formatTime(now.toISOString())],
+    ["Break deducted", durationLabel(deductedMinutes)],
+    ["Break setting", durationLabel(shift.breakMins)],
+    ["Net credited", `${formatHours(creditedMinutes)} hrs · ${durationLabel(creditedMinutes)}`],
+  ]);
+  $("#clock-confirm-yes").textContent = "Yes, clock out";
+  $("#clock-confirm-dialog").showModal();
+}
+
+function elapsedTimer(shift: ShiftLog): string {
+  const startedAt = parseDateTime(shift.timeIn)?.getTime();
+  const seconds = startedAt === undefined ? 0 : Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
   const hours = Math.floor(seconds / 3600);
   const mins = Math.floor(seconds % 3600 / 60);
   const remainder = seconds % 60;
@@ -694,11 +885,78 @@ function renderSettings(): void {
   renderAccentSwatches("profile-accent-swatches");
   $("#profile-break").innerHTML = breakOptionsMarkup(profile.defaultBreakMins);
   $("#profile-break").value = String(profile.defaultBreakMins);
+  $("#shift-reminder-enabled").checked = profile.shiftReminderEnabled;
+  renderShiftReminderStatus();
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => { input.checked = (input.value === "24") === profile.use24HourFormat; });
   $("#settings-storage-note").textContent = identity
     ? `Signed in as ${identity.email}. Workspace updates sync to your private Supabase workspace.`
     : "This guest workspace is saved on this browser. Sign in with Google to back it up and sync across sessions.";
   setSettingsTab(settingsTab);
+}
+
+function renderShiftReminderStatus(): void {
+  const status = $("#shift-reminder-status");
+  if (!("Notification" in window)) {
+    status.textContent = workspace.profile.shiftReminderEnabled
+      ? "Enabled in this workspace, but this browser does not support desktop notifications."
+      : "This browser does not support desktop notifications.";
+    return;
+  }
+  if (workspace.profile.shiftReminderEnabled) {
+    status.textContent = Notification.permission === "granted"
+      ? `Enabled · alerts when your scheduled ${durationLabel(scheduledDailyTargetMinutes(workspace.profile.defaultBreakMins))} net target is reached.`
+      : Notification.permission === "denied"
+        ? "Enabled in this workspace, but notifications are blocked here. Allow them in browser settings to receive reminders."
+        : "Enabled in this workspace. Turn it off and on here to request browser permission.";
+  } else if (Notification.permission === "denied") {
+    status.textContent = "Notifications are blocked in browser settings. Allow them there before enabling this reminder.";
+  } else if (Notification.permission === "granted") {
+    status.textContent = "Browser permission is allowed; the reminder is currently off.";
+  } else {
+    status.textContent = "Off · your browser will ask for permission only when you turn this on.";
+  }
+}
+
+async function updateShiftReminder(enabled: boolean): Promise<void> {
+  const checkbox = $("#shift-reminder-enabled");
+  if (!enabled) {
+    persistPreferenceUpdate({ shiftReminderEnabled: false });
+    renderShiftReminderStatus();
+    showToast("Daily shift reminder turned off.");
+    return;
+  }
+  if (!("Notification" in window)) {
+    checkbox.checked = false;
+    showToast("This browser does not support notifications.", true);
+    renderShiftReminderStatus();
+    return;
+  }
+  if (Notification.permission === "denied") {
+    checkbox.checked = false;
+    showToast("Notifications are blocked. Allow them in browser settings, then try again.", true);
+    renderShiftReminderStatus();
+    return;
+  }
+  checkbox.disabled = true;
+  try {
+    const permission = Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+    if (permission !== "granted") {
+      checkbox.checked = false;
+      showToast("Notification permission wasn’t granted. The reminder remains off.", true);
+      return;
+    }
+    persistPreferenceUpdate({ shiftReminderEnabled: true });
+    checkbox.checked = true;
+    showToast("Daily shift reminder enabled.");
+  } catch (error) {
+    checkbox.checked = false;
+    showToast(`Could not enable the shift reminder: ${error instanceof Error ? error.message : String(error)}`, true);
+  } finally {
+    checkbox.disabled = false;
+    renderShiftReminderStatus();
+  }
 }
 
 function setSettingsTab(tab: SettingsTab, moveFocus = false): void {
@@ -1232,6 +1490,7 @@ function savePastShift(event: SubmitEvent): void {
   event.preventDefault();
   try {
     const wasEditing = Boolean(editingShiftId);
+    const previousMinutes = completedShiftMinutes();
     const customBreak = $("#past-shift-custom-break").value;
     const breakMins = customBreak === "" ? Number($("#past-shift-break").value) : Number(customBreak);
     const shift = createShift($("#past-shift-date").value, $("#past-shift-in").value, $("#past-shift-out").value, breakMins, $("#past-shift-mode").value);
@@ -1243,10 +1502,14 @@ function savePastShift(event: SubmitEvent): void {
     } else {
       workspace.shifts.push(shift);
     }
+    const currentMinutes = completedShiftMinutes();
+    const milestones = recordMilestoneCrossings(previousMinutes, currentMinutes);
     scheduleSync();
     $("#shift-dialog").close();
     renderWorkspace();
-    showToast(`${wasEditing ? "Shift updated" : "Shift saved"} · ${durationLabel(shift.netMinutes)} recorded.`);
+    showToast(milestones.length
+      ? `OJT milestone reached: ${milestones.map((percentage) => `${percentage}%`).join(", ")}.`
+      : `${wasEditing ? "Shift updated" : "Shift saved"} · ${durationLabel(shift.netMinutes)} recorded.`);
   } catch (error) {
     $("#shift-form-error").textContent = error instanceof Error ? error.message : String(error);
     $("#shift-form-error").hidden = false;
@@ -1450,6 +1713,10 @@ function startShift(): void {
     showToast("A shift is already active. Clock out before starting another.", true);
     return;
   }
+  if (!workspace.profile.companyName.trim()) {
+    showToast("Add your OJT company before clocking in.", true);
+    return;
+  }
   const now = new Date();
   const shift: ShiftLog = {
     date: todayDateKey(),
@@ -1466,20 +1733,34 @@ function startShift(): void {
   workspace.profile.workMode = shift.workMode;
   scheduleSync();
   renderWorkspace();
-  showToast("You’re clocked in. Have a good workday!");
+  showToast(ENCOURAGEMENTS[Math.floor(Math.random() * ENCOURAGEMENTS.length)]!);
 }
 
 function endShift(): void {
   const shift = activeShift();
   if (!shift) return;
+  const previousMinutes = completedShiftMinutes();
   const timeOut = new Date();
   shift.timeOut = timeOut.toISOString();
   shift.status = "completed";
   shift.netMinutes = netShiftMinutes({ ...shift, status: "completed" });
   shift.updatedAt = timeOut.toISOString();
+  const totalMinutes = completedShiftMinutes();
+  const targetMinutes = Math.max(60, workspace.profile.targetHours * 60);
+  const remainingMinutes = Math.max(0, targetMinutes - totalMinutes);
+  const milestones = recordMilestoneCrossings(previousMinutes, totalMinutes);
+  addWorkspaceNotification(
+    "shift-completed",
+    "Duty completed",
+    `You logged ${durationLabel(shift.netMinutes)}. Total: ${formatHours(totalMinutes)} of ${workspace.profile.targetHours} hours, with ${formatHours(remainingMinutes)} remaining.`,
+    timeOut.toISOString(),
+  );
   scheduleSync();
   renderWorkspace();
-  showToast(`Shift completed · ${durationLabel(shift.netMinutes)} recorded.`);
+  const milestoneMessage = milestones.length
+    ? ` You also reached ${milestones.map((percentage) => `${percentage}%`).join(" and ")} of your goal!`
+    : "";
+  showToast(`Great work today! ${durationLabel(shift.netMinutes)} credited · ${formatHours(remainingMinutes)} hours to go.${milestoneMessage}`);
 }
 
 function routeForCurrentState(): void {
@@ -1514,6 +1795,7 @@ async function handleAuthSession(session: Session | null): Promise<void> {
     setSyncStatus("syncing");
     const work = (async () => {
       workspace = await synchronizeWorkspace(workspace, user);
+      if (seedReachedMilestones()) scheduleSync();
       const googleName = String(user.user_metadata.full_name ?? user.user_metadata.name ?? "").trim();
       if (!workspace.profile.fullName.trim() && googleName) {
         workspace.profile = { ...workspace.profile, fullName: googleName };
@@ -1904,8 +2186,32 @@ function bindEvents(): void {
   $("#settings-account-action").addEventListener("click", () => void beginGoogleSignIn());
   $("#settings-sign-out").addEventListener("click", () => void exitAccount());
   $("#reset-workspace").addEventListener("click", () => void resetWorkspaceData());
+  $("#shift-reminder-enabled").addEventListener("change", (event) => {
+    void updateShiftReminder((event.currentTarget as HTMLInputElement).checked);
+  });
   $("#cancel-sign-out").addEventListener("click", () => $("#signout-dialog").close());
   $("#confirm-sign-out").addEventListener("click", () => void confirmSignOut());
+  $("#notification-bell").addEventListener("click", () => {
+    const panel = $("#notification-panel");
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    $("#notification-bell").setAttribute("aria-expanded", String(opening));
+    $("#account-menu").removeAttribute("open");
+  });
+  $("#notification-clear").addEventListener("click", clearNotifications);
+  document.addEventListener("click", (event) => {
+    const menu = $("#notification-menu");
+    if (event.target instanceof Node && !menu.contains(event.target)) {
+      $("#notification-panel").hidden = true;
+      $("#notification-bell").setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      $("#notification-panel").hidden = true;
+      $("#notification-bell").setAttribute("aria-expanded", "false");
+    }
+  });
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => input.addEventListener("change", () => {
     persistPreferenceUpdate({ use24HourFormat: input.value === "24" });
     applyTimeInputLocale(input.value === "24");
@@ -1937,7 +2243,13 @@ function bindEvents(): void {
   });
   $("#cancel-task").addEventListener("click", () => $("#task-dialog").close());
   $("#cancel-shift").addEventListener("click", () => $("#shift-dialog").close());
-  $("#clock-button").addEventListener("click", () => activeShift() ? endShift() : startShift());
+  $("#clock-button").addEventListener("click", () => activeShift() ? openClockOutConfirmation() : openClockInConfirmation());
+  $("#clock-confirm-no").addEventListener("click", () => $("#clock-confirm-dialog").close());
+  $("#clock-confirm-yes").addEventListener("click", () => {
+    $("#clock-confirm-dialog").close();
+    if (activeShift()) endShift();
+    else startShift();
+  });
   $("#break-select").addEventListener("change", () => {
     const shift = activeShift();
     if (!shift) return;
@@ -2016,6 +2328,7 @@ function init(): void {
     workspace = createEmptyWorkspace();
     showToast(`Saved workspace could not be read: ${error instanceof Error ? error.message : String(error)}`, true);
   }
+  if (seedReachedMilestones()) persistWorkspace();
   bindEvents();
   routeInitial();
   window.setInterval(() => {

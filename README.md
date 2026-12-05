@@ -66,7 +66,7 @@ The production bundle is written to `dist/`. Vercel uses `vercel.json` to route 
 
 Guest workspaces are saved in browser `localStorage` under `interngrid.website.v2`. The app creates an empty profile and empty activity lists; setup asks for four profile details, then offers MOA company selection or **Choose later**. Schedule, required hours, appearance, and account options can be changed later in Settings.
 
-When signed in, the full workspace payload is synchronized to `public.intern_workspaces`, keyed by the authenticated Supabase `user_id`. The table must allow the signed-in user to read and upsert only their own row through Row Level Security. The JSONB `payload` contains the profile, custom companies, shifts, accomplishments, and deletion markers. Avatar images are resized to small WebP data URLs and stored in the profile payload; they are also saved locally for guest use.
+When signed in, the full workspace payload is synchronized to `public.intern_workspaces`, keyed by the authenticated Supabase `user_id`. The table must allow the signed-in user to read and upsert only their own row through Row Level Security. The JSONB `payload` contains the profile, custom companies, shifts, accomplishments, notifications, reached OJT milestones, and deletion markers. Avatar images are resized to small WebP data URLs and stored in the profile payload; they are also saved locally for guest use.
 
 The accent palettes are defined in `src/models.ts`. `src/main.ts` derives matching secondary accent, surface, and border tokens when the user changes palette or theme. Theme mode, accent, time format, and break presets are part of the same workspace payload.
 
@@ -82,11 +82,12 @@ The accent palettes are defined in `src/models.ts`. `src/main.ts` derives matchi
 ## Main workflows
 
 - **Onboarding:** four profile questions, followed by MOA company selection or **Choose later**.
-- **Dashboard:** progress toward the OJT goal, clock in/out, quick accomplishment logging, weekly activity, and current placement.
+- **Dashboard:** progress toward the OJT goal, clock in/out after adding a placement, quick accomplishment logging, weekly activity, and current placement. The live timer shows elapsed time; the selected break is deducted from credited shift hours.
+- **Shift confirmations:** clock in/out requires a Yes/No confirmation. Completing a shift records the credited and remaining hours, and milestone celebrations are saved in the notification bell.
 - **My history:** review and edit saved shifts and accomplishments.
 - **Companies:** search the bundled MOA directory, bookmark partners, add custom companies, and select the active placement.
 - **Reports & DTR:** filter a date range and download PDF/CSV or print the report.
-- **Settings:** profile and optional avatar photo, OJT details, schedule and time format, themes/accent, sync status, and data controls.
+- **Settings:** profile and optional avatar photo, OJT details, schedule and time format, themes/accent, opt-in browser reminders at the scheduled daily net-hour target, sync status, and data controls.
 
 ## Notes
 

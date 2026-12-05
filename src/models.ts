@@ -56,8 +56,17 @@ export interface UserProfile {
   themeMode: ThemeMode;
   use24HourFormat: boolean;
   breakPresets: number[];
+  shiftReminderEnabled: boolean;
   bookmarkedCompanyIds: string[];
   updatedAt: string | null;
+}
+
+export interface WorkspaceNotification {
+  id: string;
+  kind: "shift-completed" | "milestone";
+  title: string;
+  message: string;
+  createdAt: string;
 }
 
 export interface ShiftLog {
@@ -70,6 +79,7 @@ export interface ShiftLog {
   workMode: string;
   breakWindowStart?: string | null;
   breakWindowEnd?: string | null;
+  reminderSentAt?: string | null;
   syncId: string;
   updatedAt: string;
 }
@@ -96,6 +106,9 @@ export interface WorkspacePayload {
   customCompanies: CustomCompany[];
   shifts: ShiftLog[];
   tasks: TaskEntry[];
+  notifications: WorkspaceNotification[];
+  notificationsClearedAt: string | null;
+  reachedMilestones: number[];
   tombstones: SyncTombstone[];
   syncedAt?: string;
 }
@@ -147,6 +160,7 @@ export function defaultProfile(): UserProfile {
     themeMode: "system",
     use24HourFormat: false,
     breakPresets: [...DEFAULT_BREAK_PRESETS],
+    shiftReminderEnabled: false,
     bookmarkedCompanyIds: [],
     updatedAt: null,
   };

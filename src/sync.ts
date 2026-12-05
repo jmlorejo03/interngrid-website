@@ -1,6 +1,12 @@
 import type { User } from "@supabase/supabase-js";
-import type { CustomCompany, ShiftLog, SyncTombstone, TaskEntry, WorkspacePayload } from "./models";
-import { normalizeProfile, saveLocalWorkspace } from "./workspace";
+import type { CustomCompany, ShiftLog, SyncTombstone, TaskEntry, WorkspaceNotification, WorkspacePayload } from "./models";
+import {
+  decodeNotifications,
+  normalizeProfile,
+  NOTIFICATION_HISTORY_LIMIT,
+  OJT_MILESTONE_PERCENTAGES,
+  saveLocalWorkspace,
+} from "./workspace";
 import { supabase } from "./supabase";
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -54,6 +60,33 @@ function mergeCustomCompanies(local: CustomCompany[], remote: CustomCompany[]): 
   return [...merged.values()];
 }
 
+function latestTimestamp(first: string | null, second: string | null): string | null {
+  const firstTime = Date.parse(first ?? "");
+  const secondTime = Date.parse(second ?? "");
+  if (!Number.isFinite(firstTime)) return Number.isFinite(secondTime) ? second : null;
+  return Number.isFinite(secondTime) && secondTime > firstTime ? second : first;
+}
+
+function mergeNotifications(
+  local: WorkspaceNotification[],
+  remote: WorkspaceNotification[],
+  clearedAt: string | null,
+): WorkspaceNotification[] {
+  const merged = new Map<string, WorkspaceNotification>();
+  for (const notification of [...local, ...remote]) {
+    if (!notification.id) continue;
+    const existing = merged.get(notification.id);
+    if (!existing || Date.parse(notification.createdAt) > Date.parse(existing.createdAt)) {
+      merged.set(notification.id, notification);
+    }
+  }
+  const clearTime = Date.parse(clearedAt ?? "");
+  return [...merged.values()]
+    .filter((notification) => !Number.isFinite(clearTime) || Date.parse(notification.createdAt) > clearTime)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, NOTIFICATION_HISTORY_LIMIT);
+}
+
 function applyTombstones<T extends { syncId: string; updatedAt?: string }>(
   rows: T[],
   tombstones: SyncTombstone[],
@@ -98,6 +131,20 @@ export async function synchronizeWorkspace(local: WorkspacePayload, user: User):
     tombstones,
     "task",
   );
+  const notificationsClearedAt = latestTimestamp(
+    local.notificationsClearedAt,
+    typeof remote.notificationsClearedAt === "string" && !Number.isNaN(Date.parse(remote.notificationsClearedAt))
+      ? remote.notificationsClearedAt
+      : null,
+  );
+  const reachedMilestones = [...new Set([
+    ...local.reachedMilestones,
+    ...(Array.isArray(remote.reachedMilestones)
+      ? remote.reachedMilestones.filter((value): value is number =>
+          typeof value === "number" && OJT_MILESTONE_PERCENTAGES.some((percentage) => percentage === value),
+        )
+      : []),
+  ])].sort((a, b) => a - b);
   const payload: WorkspacePayload = {
     profile,
     customCompanies: mergeCustomCompanies(
@@ -106,6 +153,9 @@ export async function synchronizeWorkspace(local: WorkspacePayload, user: User):
     ),
     shifts,
     tasks,
+    notifications: mergeNotifications(local.notifications, decodeNotifications(remote.notifications), notificationsClearedAt),
+    notificationsClearedAt,
+    reachedMilestones,
     tombstones,
     syncedAt: new Date().toISOString(),
   };

@@ -138,6 +138,16 @@
         <header class="topbar">
           <button class="menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
           <div class="breadcrumb"><span>Workplace</span><span class="breadcrumb-slash">/</span><strong id="page-heading">Overview</strong></div>
+          <div class="notification-menu" id="notification-menu">
+            <button class="notification-bell" id="notification-bell" type="button" aria-label="Notifications" aria-haspopup="true" aria-controls="notification-panel" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path></svg>
+              <span class="notification-count" id="notification-count" hidden></span>
+            </button>
+            <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
+              <header class="notification-panel-head"><div><h2>Notifications</h2><p>Shift celebrations and milestones</p></div><button class="button button-text" id="notification-clear" type="button" hidden>Clear all</button></header>
+              <div class="notification-list" id="notification-list"></div>
+            </section>
+          </div>
           <details class="account-menu" id="account-menu">
             <summary class="top-profile" aria-label="Account and sync status"><span class="avatar avatar-small" id="top-avatar">IG</span><span class="account-menu-copy"><strong id="top-name">Guest workspace</strong><small id="top-account-status">Guest mode · Saved on this browser</small></span><span class="chevron">⌄</span></summary>
             <div class="account-menu-popover"><strong id="account-menu-name">Guest workspace</strong><span id="account-menu-email">Guest mode</span><div class="sync-status" id="sync-status"><i></i><span>Saved on this browser</span></div><button class="button button-secondary" id="account-auth-action">Connect Google</button><button class="button button-text" id="sign-out-action" hidden>Sign out</button></div>
@@ -385,6 +395,10 @@
                     <div class="form-field"><span>Available break presets <small>Choose the options shown when logging a shift</small></span><div class="break-preset-toggles" id="settings-break-presets"></div><div class="custom-break-row"><input id="settings-custom-break" type="number" min="0" max="720" placeholder="Custom minutes"><button class="button button-secondary" type="button" id="settings-add-break">Add break</button></div></div>
                   </div>
                   <fieldset class="time-format-field"><legend>Time display</legend><label><input type="radio" name="profile-time-format" value="12"><span>12-hour <small>4:30 PM</small></span></label><label><input type="radio" name="profile-time-format" value="24"><span>24-hour <small>16:30</small></span></label></fieldset>
+                  <div class="shift-reminder-option">
+                    <div class="shift-reminder-copy"><strong>Daily target reminder</strong><p>Get a browser notification when your active shift reaches its scheduled net hours. Permission is requested only when you turn this on.</p><small id="shift-reminder-status" aria-live="polite">Off · your browser will ask for permission only when you turn this on.</small></div>
+                    <label class="switch-control" aria-label="Enable daily shift reminder"><input id="shift-reminder-enabled" type="checkbox"><span></span></label>
+                  </div>
                 </section>
               </div>
               <div class="settings-tab-panel" id="settings-panel-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance" data-settings-panel="appearance" hidden>
@@ -439,6 +453,13 @@
       <p class="eyebrow">ACCOUNT</p><h2 id="signout-title">Sign out?</h2>
       <p class="dialog-subtitle" id="signout-description">Your synced workspace stays in your Google account. This browser’s cached profile and session will be cleared.</p>
       <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-sign-out">No, cancel</button><button class="button button-primary" type="button" id="confirm-sign-out">Yes, sign out</button></div>
+    </dialog>
+    <dialog class="task-dialog clock-confirm-dialog" id="clock-confirm-dialog" aria-labelledby="clock-confirm-title" aria-describedby="clock-confirm-description">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close clock confirmation">×</button></form>
+      <p class="eyebrow">YOUR SHIFT</p><h2 id="clock-confirm-title">Do you want to clock in?</h2>
+      <p class="dialog-subtitle" id="clock-confirm-description">Take a moment to check your shift details before starting.</p>
+      <div class="clock-confirm-details" id="clock-confirm-details"></div>
+      <div class="dialog-actions"><button class="button button-secondary" type="button" id="clock-confirm-no">No</button><button class="button button-primary" type="button" id="clock-confirm-yes">Yes</button></div>
     </dialog>
     <dialog class="task-dialog shift-dialog" id="shift-dialog">
       <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
