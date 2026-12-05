@@ -122,6 +122,19 @@ export async function synchronizeWorkspace(local: WorkspacePayload, user: User):
   return payload;
 }
 
+export async function replaceSyncedWorkspace(payload: WorkspacePayload, user: User): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase.from("intern_workspaces").upsert(
+    {
+      user_id: user.id,
+      payload,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" },
+  );
+  if (error) throw error;
+}
+
 export function recordDeletion(
   payload: WorkspacePayload,
   entityType: SyncTombstone["entityType"],

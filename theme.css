@@ -689,6 +689,15 @@ html[data-theme="dark"] .report-range-error { color: #f0a69d; }
   .account-menu-popover { right: -2px; width: min(250px, calc(100vw - 28px)); }
 }
 
+.icon-settings::before { content: "⚙"; font-size: 15px; }
+.settings-section-head .settings-icon { background: var(--green-soft); color: var(--green); }
+.settings-account-card { background: var(--surface-muted, #f8faf8); }
+.settings-reset-row { background: color-mix(in srgb, #ba6252 3%, var(--surface)); }
+html[data-theme="dark"] .settings-account-card { background: var(--surface-muted); }
+html[data-theme="dark"] .settings-reset-row { border-color: color-mix(in srgb, #d58070 30%, var(--line)); background: color-mix(in srgb, #a54f42 8%, var(--surface)); }
+html[data-theme="dark"] .button-danger { border-color: #70463f; background: #352624; color: #efb2a7; }
+html[data-theme="dark"] .button-danger:hover { background: #422b28; }
+
 @media (max-width: 380px) {
   .page-intro-actions { gap: 4px; }
   .page-intro-actions .button { min-height: 31px; padding: 0 7px; font-size: 8px; }

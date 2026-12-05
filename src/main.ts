@@ -14,7 +14,7 @@ import {
 } from "./models";
 import { createEmptyWorkspace, isWorkspaceConfigured, loadLocalWorkspace, newSyncId, saveLocalWorkspace } from "./workspace";
 import { signInWithGoogle, signOut, supabase, supabaseConfigError } from "./supabase";
-import { recordDeletion, synchronizeWorkspace } from "./sync";
+import { recordDeletion, replaceSyncedWorkspace, synchronizeWorkspace } from "./sync";
 
 const companies = window.INTERNGRID_COMPANIES;
 const ACTIVE_SESSION_STORAGE_KEY = "interngrid.active-session.v1";
@@ -338,6 +338,12 @@ function renderAccount(): void {
   $("#account-auth-action").textContent = authPending ? "Connecting…" : signedIn ? "Switch account" : activeSessionMode === "guest" ? "Connect Google" : "Continue with Google";
   $("#account-auth-action").disabled = authPending;
   $("#sign-out-action").hidden = !signedIn;
+  $("#settings-account-name").textContent = signedIn ? String(name) : "Guest workspace";
+  $("#settings-sync-state").className = `sync-status ${syncStatus}`;
+  $("#settings-sync-state").innerHTML = `<i></i><span>${escapeHtml(accountStatus)}</span>`;
+  $("#settings-account-action").textContent = signedIn ? "Google connected" : authPending ? "Connecting…" : "Connect Google";
+  $("#settings-account-action").disabled = signedIn || authPending;
+  $("#settings-sign-out").hidden = !signedIn;
 }
 
 function renderWorkspace(): void {
@@ -753,6 +759,7 @@ function renderReport(): void {
   $("#report-total").textContent = `${formatHours(minutes)} hours recorded`;
   $("#preview-hours").textContent = `${formatHours(minutes)} hrs`;
   $("#download-report").disabled = !data.valid;
+  $("#download-pdf").disabled = !data.valid;
   $("#print-report").disabled = !data.valid;
   $("#report-rows").innerHTML = !data.valid
     ? `<tr><td colspan="5">Choose a start date on or before the end date.</td></tr>`
@@ -844,6 +851,145 @@ function printReport(): void {
     return;
   }
   window.print();
+}
+
+async function downloadPdf(): Promise<void> {
+  const data = reportData();
+  if (!data.valid) {
+    showToast("Choose a start date on or before the end date.", true);
+    return;
+  }
+  const button = $("#download-pdf") as HTMLButtonElement;
+  const status = $("#pdf-export-status");
+  button.disabled = true;
+  button.textContent = "Preparing PDF…";
+  status.textContent = "Preparing your DTR for download…";
+  status.classList.remove("error");
+  try {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const { shifts, tasks, minutes } = data;
+    const profile = workspace.profile;
+    const from = $("#report-from").value;
+    const to = $("#report-to").value;
+    const company = profile.companyName || "OJT placement not set";
+    const customPlacement = workspace.customCompanies.find((item) => item.id === profile.companyDirectoryId);
+    const range = `${from ? formatDate(from) : "All dates"} – ${to ? formatDate(to) : "All dates"}`;
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const left = 16;
+    const right = pageWidth - 16;
+    doc.setProperties({ title: "InternGrid Daily Time Record", subject: `DTR ${range}`, author: "InternGrid" });
+    doc.setTextColor(24, 35, 32);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("DAILY TIME RECORD", left, 19);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(91, 104, 97);
+    doc.text("InternGrid · On-the-job training", left, 25);
+    doc.setDrawColor(195, 205, 198);
+    doc.line(left, 29, right, 29);
+    doc.setTextColor(35, 46, 40);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text("INTERN DETAILS", left, 37);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    const details = [
+      `Intern: ${profile.fullName || "Guest workspace"}`,
+      `Student ID: ${profile.studentId || "—"}     School: ${profile.schoolName || "—"}`,
+      `Program: ${profile.course || "—"}     Required hours: ${profile.targetHours}`,
+      `Company: ${company}${customPlacement ? ` (${customPlacement.moaStatus || "Custom / unlisted"})` : ""}`,
+      `Department: ${profile.department || "—"}     Role: ${profile.roleTitle || "—"}`,
+      `OJT Supervisor: ${profile.supervisorName || "—"}`,
+      `Reporting period: ${range}`,
+    ];
+    let cursorY = 43;
+    for (const detail of details) {
+      const wrapped = doc.splitTextToSize(detail, right - left);
+      doc.text(wrapped, left, cursorY);
+      cursorY += wrapped.length * 4.5;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(35, 46, 40);
+    doc.text("DAILY ATTENDANCE", left, cursorY + 4);
+    autoTable(doc, {
+      startY: cursorY + 7,
+      margin: { left, right: 16 },
+      head: [["Date", "Clock in", "Clock out", "Break", "Hours"]],
+      body: shifts.length
+        ? shifts.map((shift) => [formatDate(shift.date), formatTime(shift.timeIn), formatTime(shift.timeOut), `${shift.breakMins} min`, formatHours(shift.netMinutes)])
+        : [["—", "—", "—", "—", "No completed shifts"]],
+      theme: "grid",
+      rowPageBreak: "avoid",
+      styles: { font: "helvetica", fontSize: 8, cellPadding: 2.2, textColor: [30, 40, 35], lineColor: [205, 213, 207], lineWidth: 0.15 },
+      headStyles: { fillColor: [239, 243, 240], textColor: [35, 46, 40], fontStyle: "bold" },
+      columnStyles: { 0: { cellWidth: 44 }, 1: { cellWidth: 31 }, 2: { cellWidth: 31 }, 3: { cellWidth: 27 }, 4: { cellWidth: 24, halign: "right" } },
+    });
+    const tableEndY = (): number | undefined =>
+      (doc as typeof doc & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY;
+    let nextY = (tableEndY() ?? cursorY + 10) + 10;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(35, 46, 40);
+    doc.text("DAILY ACCOMPLISHMENTS", left, nextY);
+    autoTable(doc, {
+      startY: nextY + 3,
+      margin: { left, right: 16 },
+      head: [["Date", "Category", "Accomplishment"]],
+      body: tasks.length
+        ? tasks.map((task) => [formatDate(task.createdAt), task.categoryTag, task.description])
+        : [["—", "—", "No accomplishments in this date range"]],
+      theme: "grid",
+      rowPageBreak: "avoid",
+      styles: { font: "helvetica", fontSize: 8, cellPadding: 2.2, textColor: [30, 40, 35], lineColor: [205, 213, 207], lineWidth: 0.15, overflow: "linebreak" },
+      headStyles: { fillColor: [239, 243, 240], textColor: [35, 46, 40], fontStyle: "bold" },
+      columnStyles: { 0: { cellWidth: 35 }, 1: { cellWidth: 37 }, 2: { cellWidth: "auto" } },
+    });
+    nextY = (tableEndY() ?? nextY + 10) + 10;
+
+    if (nextY > pageHeight - 47) {
+      doc.addPage();
+      nextY = 25;
+    }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(24, 35, 32);
+    doc.text(`TOTAL CREDITED HOURS: ${formatHours(minutes)}`, left, nextY);
+    const signatureY = nextY + 27;
+    const mid = pageWidth / 2;
+    doc.setDrawColor(75, 85, 78);
+    doc.line(left, signatureY, mid - 12, signatureY);
+    doc.line(mid + 12, signatureY, right, signatureY);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(70, 80, 73);
+    doc.text("Intern signature / date", left, signatureY + 5);
+    doc.text("OJT Supervisor signature / date", mid + 12, signatureY + 5);
+    for (let page = 1; page <= doc.getNumberOfPages(); page++) {
+      doc.setPage(page);
+      doc.setFontSize(8);
+      doc.setTextColor(115, 124, 117);
+      doc.text(`InternGrid DTR · Page ${page} of ${doc.getNumberOfPages()}`, right, pageHeight - 8, { align: "right" });
+    }
+    doc.save(`interngrid-dtr-${from || "all"}-to-${to || "all"}.pdf`);
+    status.textContent = "DTR PDF downloaded.";
+    showToast("Your DTR PDF has been downloaded.");
+  } catch (error) {
+    status.textContent = `PDF export failed: ${error instanceof Error ? error.message : String(error)}`;
+    status.classList.add("error");
+    showToast("Could not generate the DTR PDF.", true);
+  } finally {
+    button.disabled = !reportData().valid;
+    button.innerHTML = "Download PDF <span>↓</span>";
+  }
 }
 
 function updateSetupSchedule(): void {
@@ -1430,13 +1576,33 @@ async function exitAccount(): Promise<void> {
   }
 }
 
+async function resetWorkspaceData(): Promise<void> {
+  if (!window.confirm("Reset this Workplace? Your profile, placements, shifts, and accomplishments will be removed from this browser and Google sync.")) return;
+  window.clearTimeout(syncTimer);
+  try {
+    if (syncInFlight) await syncInFlight;
+    const emptyWorkspace = createEmptyWorkspace();
+    if (identity) await replaceSyncedWorkspace(emptyWorkspace, identity);
+    workspace = emptyWorkspace;
+    if (!persistWorkspace()) throw new Error("The empty workspace could not be saved in this browser.");
+    saveActiveSessionMode(identity ? "google" : "guest", identity?.id);
+    setSyncStatus(identity ? "synced" : "local");
+    setupStep = "profile";
+    setScreen("setup");
+    renderSetup();
+    showToast("Workplace data has been reset.");
+  } catch (error) {
+    showToast(`Could not reset Workplace data: ${error instanceof Error ? error.message : String(error)}`, true);
+  }
+}
+
 function showView(view: string): void {
   const headings: Record<string, string> = {
     dashboard: "Overview",
     history: "My history",
     companies: "Companies",
     reports: "Reports",
-    settings: "Profile & settings",
+    settings: "Settings",
   };
   if (!headings[view]) return;
   currentView = view;
@@ -1727,6 +1893,9 @@ function bindEvents(): void {
   $("#setup-area-filter").addEventListener("change", renderSetupCompanies);
   $("#setup-industry-filter").addEventListener("change", renderSetupCompanies);
   $("#profile-form").addEventListener("submit", (event) => saveSettings(event as SubmitEvent));
+  $("#settings-account-action").addEventListener("click", () => void beginGoogleSignIn());
+  $("#settings-sign-out").addEventListener("click", () => void exitAccount());
+  $("#reset-workspace").addEventListener("click", () => void resetWorkspaceData());
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => input.addEventListener("change", () => {
     persistPreferenceUpdate({ use24HourFormat: input.value === "24" });
     applyTimeInputLocale(input.value === "24");
@@ -1784,6 +1953,7 @@ function bindEvents(): void {
   $("#report-to").addEventListener("change", renderReport);
   $("#current-week").addEventListener("click", setReportWeek);
   $("#download-report").addEventListener("click", downloadCsv);
+  $("#download-pdf").addEventListener("click", () => void downloadPdf());
   $("#print-report").addEventListener("click", printReport);
   $("#menu-toggle").addEventListener("click", () => {
     const open = !$("#sidebar").classList.contains("open");

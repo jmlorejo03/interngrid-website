@@ -138,12 +138,13 @@
           <span class="brand-mark">ig</span>
           <span class="brand-name">intern<span>grid</span></span>
         </a>
-        <div class="workspace-label">WORKSPACE</div>
+        <div class="workspace-label">Workplace</div>
         <nav class="side-nav">
           <button class="nav-link active" data-view-link="dashboard"><span class="nav-icon icon-home"></span>Overview</button>
           <button class="nav-link" data-view-link="history"><span class="nav-icon icon-history"></span>My history</button>
           <button class="nav-link" data-view-link="companies"><span class="nav-icon icon-company"></span>Companies</button>
           <button class="nav-link" data-view-link="reports"><span class="nav-icon icon-report"></span>Reports</button>
+          <button class="nav-link" data-view-link="settings"><span class="nav-icon icon-settings"></span>Settings</button>
         </nav>
         <div class="sidebar-bottom">
           <div class="sidebar-tip">
@@ -161,7 +162,7 @@
       <div class="main-area">
         <header class="topbar">
           <button class="menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
-          <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-slash">/</span><strong id="page-heading">Overview</strong></div>
+          <div class="breadcrumb"><span>Workplace</span><span class="breadcrumb-slash">/</span><strong id="page-heading">Overview</strong></div>
           <details class="account-menu" id="account-menu">
             <summary class="top-profile" aria-label="Account and sync status"><span class="avatar avatar-small" id="top-avatar">IG</span><span class="account-menu-copy"><strong id="top-name">Guest workspace</strong><small id="top-account-status">Guest mode · Saved on this browser</small></span><span class="chevron">⌄</span></summary>
             <div class="account-menu-popover"><strong id="account-menu-name">Guest workspace</strong><span id="account-menu-email">Guest mode</span><div class="sync-status" id="sync-status"><i></i><span>Saved on this browser</span></div><button class="button button-secondary" id="account-auth-action">Connect Google</button><button class="button button-text" id="sign-out-action" hidden>Sign out</button></div>
@@ -338,8 +339,9 @@
                 <p class="form-error report-range-error" id="report-range-error" role="alert" hidden>Choose a start date on or before the end date.</p>
                 <button class="button button-secondary" id="current-week">Use current week</button>
                 <div class="report-count-card"><span class="summary-icon">◷</span><div><strong id="report-shift-count">0 completed shifts</strong><small id="report-total">0.0 hours rendered</small></div></div>
-                <div class="report-actions"><button class="button button-primary" id="download-report">Download CSV <span>↓</span></button><button class="button button-secondary" id="print-report">Print DTR <span>↗</span></button></div>
-                <p class="report-note">Your report is created in this browser from your saved records. Use your browser's print dialog to save a PDF.</p>
+                <div class="report-actions"><button class="button button-primary" id="download-pdf">Download PDF <span>↓</span></button><button class="button button-secondary" id="download-report">Download CSV <span>↓</span></button><button class="button button-secondary" id="print-report">Print DTR <span>↗</span></button></div>
+                <p class="pdf-export-status" id="pdf-export-status" role="status" aria-live="polite"></p>
+                <p class="report-note">Download a formatted DTR PDF or CSV, or print the report directly.</p>
               </article>
               <article class="panel report-preview">
                 <div class="preview-head"><div><p class="eyebrow">REPORT PREVIEW</p><h2>Daily Time Record</h2></div><span class="soft-badge">DTR</span></div>
@@ -355,31 +357,54 @@
 
           <section class="view" id="view-settings" aria-labelledby="settings-title">
             <div class="page-intro">
-              <div><p class="eyebrow">MAKE THIS SPACE YOURS</p><h1 id="settings-title">Profile & settings</h1><p class="page-subtitle">Your details help personalize your OJT workspace and reports.</p></div>
+              <div><p class="eyebrow">MAKE THIS SPACE YOURS</p><h1 id="settings-title">Settings</h1><p class="page-subtitle">Manage your profile, training defaults, appearance, and account data.</p></div>
             </div>
             <form class="panel settings-form" id="profile-form">
-              <div class="settings-section-head"><span class="settings-icon">◉</span><div><h2>Your details</h2><p>These details are saved in this browser.</p></div></div>
-              <div class="settings-form-grid">
-                <label class="form-field"><span>Full name</span><input id="profile-name" name="fullName" type="text" placeholder="Enter your full name" autocomplete="name" required></label>
-                <label class="form-field"><span>Student ID <small>Optional</small></span><input id="profile-student-id" name="studentId" type="text" placeholder="Your student number"></label>
-                <label class="form-field"><span>School / university</span><input id="profile-school" name="schoolName" type="text" placeholder="Your school"></label>
-                <label class="form-field"><span>Course / program</span><input id="profile-course" name="course" type="text" placeholder="e.g. BS Information Technology"></label>
-                <label class="form-field"><span>OJT company</span><input id="profile-company" name="companyName" type="text" placeholder="Company or placement name"></label>
-                <label class="form-field"><span>Department</span><input id="profile-department" name="department" type="text" placeholder="Department or team"></label>
-                <label class="form-field"><span>Role / title</span><input id="profile-role" name="roleTitle" type="text" placeholder="Your OJT role"></label>
-                <label class="form-field"><span>Supervisor <small>Optional</small></span><input id="profile-supervisor" name="supervisorName" type="text" placeholder="Supervisor's name"></label>
-                <label class="form-field"><span>Supervisor contact</span><input id="profile-supervisor-contact" name="supervisorContact" type="text" placeholder="Email or phone"></label>
-                <label class="form-field"><span>Work setup</span><select id="profile-work-mode" name="workMode" class="select-control"><option value="on-site">On-site</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select></label>
-                <label class="form-field"><span>Required OJT hours</span><input id="profile-target" name="targetHours" type="number" min="1" max="10000" step="1" required></label>
-                <label class="form-field"><span>OJT start date</span><input id="profile-start-date" name="targetStartDate" type="date"></label>
-                <label class="form-field"><span>Shift starts</span><input id="profile-shift-start" name="shiftStart" type="time"></label>
-                <label class="form-field"><span>Shift ends</span><input id="profile-shift-end" name="shiftEnd" type="time"></label>
-                <label class="form-field"><span>Theme mode</span><select id="profile-theme-mode" name="themeMode" class="select-control"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-              </div>
-              <div class="settings-block"><span class="sub-label">WORK-DAY PRESETS</span><div class="quick-chips" id="settings-workday-presets"></div><div class="weekday-toggle-row" id="settings-weekday-toggles"></div></div>
-              <div class="settings-block settings-inline-block"><div class="form-field"><span>Break presets <small>Choose the available break options</small></span><div class="break-preset-toggles" id="settings-break-presets"></div><div class="custom-break-row"><input id="settings-custom-break" type="number" min="0" max="720" placeholder="Custom minutes"><button class="button button-secondary" type="button" id="settings-add-break">Add break</button></div></div><label class="form-field"><span>Default break</span><select id="profile-break" name="defaultBreakMins" class="select-control"></select></label></div>
-              <div class="settings-block"><span class="sub-label">TIME FORMAT</span><fieldset class="time-format-field"><legend class="sr-only">Time format</legend><label><input type="radio" name="profile-time-format" value="12"><span>12-hour <small>4:30 PM</small></span></label><label><input type="radio" name="profile-time-format" value="24"><span>24-hour <small>16:30</small></span></label></fieldset></div>
-              <div class="settings-block"><span class="sub-label">ACCENT COLOR</span><div class="accent-swatches" id="profile-accent-swatches"></div></div>
+              <section class="settings-section">
+                <div class="settings-section-head"><span class="settings-icon">◉</span><div><h2>Profile & OJT Goal</h2><p>Details used for your training record and DTR.</p></div></div>
+                <div class="settings-form-grid">
+                  <label class="form-field"><span>Full / display name</span><input id="profile-name" name="fullName" type="text" placeholder="Enter your full name" autocomplete="name" required></label>
+                  <label class="form-field"><span>Student ID <small>Optional</small></span><input id="profile-student-id" name="studentId" type="text" placeholder="Your student number"></label>
+                  <label class="form-field"><span>School / university</span><input id="profile-school" name="schoolName" type="text" placeholder="Your school"></label>
+                  <label class="form-field"><span>Course / program</span><input id="profile-course" name="course" type="text" placeholder="e.g. BS Information Technology"></label>
+                  <label class="form-field"><span>Required OJT hours</span><input id="profile-target" name="targetHours" type="number" min="1" max="10000" step="1" required></label>
+                  <label class="form-field"><span>OJT start date</span><input id="profile-start-date" name="targetStartDate" type="date"></label>
+                  <label class="form-field"><span>Active OJT company</span><input id="profile-company" name="companyName" type="text" placeholder="Company or placement name"></label>
+                  <label class="form-field"><span>Department / program</span><input id="profile-department" name="department" type="text" placeholder="Department or team"></label>
+                  <label class="form-field"><span>Role / title <small>Optional</small></span><input id="profile-role" name="roleTitle" type="text" placeholder="Your OJT role"></label>
+                  <label class="form-field"><span>Supervisor <small>Optional</small></span><input id="profile-supervisor" name="supervisorName" type="text" placeholder="Supervisor's name"></label>
+                  <label class="form-field"><span>Supervisor contact <small>Optional</small></span><input id="profile-supervisor-contact" name="supervisorContact" type="text" placeholder="Email or phone"></label>
+                </div>
+              </section>
+              <section class="settings-section">
+                <div class="settings-section-head"><span class="settings-icon">◷</span><div><h2>Workday & Time Format</h2><p>Set your usual schedule, breaks, and preferred time display.</p></div></div>
+                <div class="settings-form-grid">
+                  <label class="form-field"><span>Shift starts</span><input id="profile-shift-start" name="shiftStart" type="time"></label>
+                  <label class="form-field"><span>Shift ends</span><input id="profile-shift-end" name="shiftEnd" type="time"></label>
+                  <label class="form-field"><span>Default work mode</span><select id="profile-work-mode" name="workMode" class="select-control"><option value="on-site">On-site</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select></label>
+                  <label class="form-field"><span>Default break</span><select id="profile-break" name="defaultBreakMins" class="select-control"></select></label>
+                </div>
+                <div class="settings-block"><span class="sub-label">WORK-DAY PRESETS & DAYS</span><div class="quick-chips" id="settings-workday-presets"></div><div class="weekday-toggle-row" id="settings-weekday-toggles"></div></div>
+                <div class="settings-inline-block">
+                  <div class="form-field"><span>Available break presets <small>Choose the options shown when logging a shift</small></span><div class="break-preset-toggles" id="settings-break-presets"></div><div class="custom-break-row"><input id="settings-custom-break" type="number" min="0" max="720" placeholder="Custom minutes"><button class="button button-secondary" type="button" id="settings-add-break">Add break</button></div></div>
+                </div>
+                <fieldset class="time-format-field"><legend>Time display</legend><label><input type="radio" name="profile-time-format" value="12"><span>12-hour <small>4:30 PM</small></span></label><label><input type="radio" name="profile-time-format" value="24"><span>24-hour <small>16:30</small></span></label></fieldset>
+              </section>
+              <section class="settings-section">
+                <div class="settings-section-head"><span class="settings-icon">✳</span><div><h2>Appearance</h2><p>Choose your theme and accent palette.</p></div></div>
+                <div class="settings-form-grid settings-appearance-grid">
+                  <label class="form-field"><span>Theme mode</span><select id="profile-theme-mode" name="themeMode" class="select-control"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+                  <div class="form-field"><span>Accent color</span><div class="accent-swatches" id="profile-accent-swatches"></div></div>
+                </div>
+              </section>
+              <section class="settings-section settings-account-section">
+                <div class="settings-section-head"><span class="settings-icon">◎</span><div><h2>Account & Data</h2><p>Review sync status and manage this Workplace's saved data.</p></div></div>
+                <div class="settings-account-card">
+                  <div class="settings-account-copy"><strong id="settings-account-name">Guest mode</strong><span id="settings-sync-state" class="sync-status"><i></i><span>Saved on this browser</span></span></div>
+                  <div class="settings-account-actions"><button class="button button-secondary" id="settings-account-action" type="button">Connect Google</button><button class="button button-text" id="settings-sign-out" type="button" hidden>Sign out</button></div>
+                </div>
+                <div class="settings-reset-row"><div><strong>Reset Workplace data</strong><p>Remove your profile, placement, shifts, accomplishments, and appearance settings from this browser and Google sync.</p></div><button class="button button-danger" id="reset-workspace" type="button">Reset data</button></div>
+              </section>
               <div class="settings-footer"><p id="settings-storage-note">Changes are stored on this browser and will sync to your Supabase workspace when signed in.</p><button class="button button-primary" type="submit">Save changes <span>✓</span></button></div>
             </form>
           </section>
@@ -391,6 +416,7 @@
         <button class="mobile-nav-link" data-view-link="history"><span class="nav-icon icon-history"></span><small>History</small></button>
         <button class="mobile-nav-link" data-view-link="companies"><span class="nav-icon icon-company"></span><small>Companies</small></button>
         <button class="mobile-nav-link" data-view-link="reports"><span class="nav-icon icon-report"></span><small>Reports</small></button>
+        <button class="mobile-nav-link" data-view-link="settings"><span class="nav-icon icon-settings"></span><small>Settings</small></button>
       </nav>
       <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
     </div>
