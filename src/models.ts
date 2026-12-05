@@ -14,6 +14,24 @@ export interface Company {
   notarized: boolean;
 }
 
+export interface CustomCompany {
+  id: string;
+  name: string;
+  industry: string;
+  area: string;
+  address: string;
+  supervisorName: string;
+  moaStatus: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyListing extends Company {
+  isCustom?: boolean;
+  customSupervisorName?: string;
+  customMoaStatus?: string;
+}
+
 export interface UserProfile {
   id: number;
   fullName: string;
@@ -74,6 +92,7 @@ export interface SyncTombstone {
 
 export interface WorkspacePayload {
   profile: UserProfile;
+  customCompanies: CustomCompany[];
   shifts: ShiftLog[];
   tasks: TaskEntry[];
   tombstones: SyncTombstone[];

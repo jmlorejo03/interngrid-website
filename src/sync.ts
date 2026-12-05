@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import type { ShiftLog, SyncTombstone, TaskEntry, WorkspacePayload } from "./models";
+import type { CustomCompany, ShiftLog, SyncTombstone, TaskEntry, WorkspacePayload } from "./models";
 import { normalizeProfile, saveLocalWorkspace } from "./workspace";
 import { supabase } from "./supabase";
 
@@ -40,6 +40,16 @@ function mergeTombstones(local: SyncTombstone[], remote: SyncTombstone[]): SyncT
     const key = `${item.entityType}:${item.syncId}`;
     const existing = merged.get(key);
     if (!existing || rowDate(item) > rowDate(existing)) merged.set(key, item);
+  }
+  return [...merged.values()];
+}
+
+function mergeCustomCompanies(local: CustomCompany[], remote: CustomCompany[]): CustomCompany[] {
+  const merged = new Map<string, CustomCompany>();
+  for (const company of [...local, ...remote]) {
+    if (!company.id || !company.name.trim()) continue;
+    const existing = merged.get(company.id);
+    if (!existing || rowDate(company) > rowDate(existing)) merged.set(company.id, company);
   }
   return [...merged.values()];
 }
@@ -90,6 +100,10 @@ export async function synchronizeWorkspace(local: WorkspacePayload, user: User):
   );
   const payload: WorkspacePayload = {
     profile,
+    customCompanies: mergeCustomCompanies(
+      local.customCompanies,
+      Array.isArray(remote.customCompanies) ? remote.customCompanies as CustomCompany[] : [],
+    ),
     shifts,
     tasks,
     tombstones,

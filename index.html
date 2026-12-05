@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f5f7f5">
     <meta name="description" content="InternGrid — your OJT hours, shifts, and accomplishments in one calm workspace.">
     <title>InternGrid — OJT workspace</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="theme.css">
     <script type="module" src="/companies.js"></script>
@@ -117,6 +118,7 @@
             <div class="setup-company-layout">
               <section class="setup-card setup-company-browse">
                 <div class="setup-section-title"><span class="setup-section-icon">⌂</span><div><h2>MOA partner companies</h2><p>Search the directory, or choose later and add a placement any time.</p></div></div>
+                <button class="button button-secondary button-full setup-add-custom" type="button" data-open-custom-company>Add a custom company <span>＋</span></button>
                 <label class="search-box setup-company-search"><span>⌕</span><input id="setup-company-search" type="search" placeholder="Search name, area, address…"></label>
                 <div class="setup-company-filters"><label class="form-field"><span>Area / location</span><select id="setup-area-filter" class="select-control"><option value="">All locations</option></select></label><label class="form-field"><span>Industry</span><select id="setup-industry-filter" class="select-control"><option value="">All industries</option></select></label></div>
                 <div class="setup-company-list" id="setup-company-list"></div>
@@ -234,9 +236,9 @@
                     </select>
                     <label class="field-label mode-label" for="work-mode">Work mode</label>
                     <select id="work-mode" class="select-control">
-                      <option value="On-site">On-site</option>
-                      <option value="Remote">Remote</option>
-                      <option value="Hybrid">Hybrid</option>
+                      <option value="on-site">On-site</option>
+                      <option value="remote">Remote</option>
+                      <option value="hybrid">Hybrid</option>
                     </select>
                     <button class="button button-primary clock-action" id="clock-button"><span id="clock-button-symbol">↗</span><span id="clock-button-label">Clock in</span></button>
                   </div>
@@ -248,6 +250,10 @@
                     <div><p class="eyebrow">KEEP THE LITTLE WINS</p><h2>Today's accomplishments</h2></div>
                     <button class="button button-text" data-open-task><span class="plus">＋</span> Add entry</button>
                   </div>
+                  <form class="quick-task-form" id="quick-task-form">
+                    <input id="quick-task-description" type="text" maxlength="500" placeholder="Add a quick note about today's work…" aria-label="Quick accomplishment note">
+                    <button class="button button-primary" type="submit">Add note</button>
+                  </form>
                   <div id="today-tasks" class="task-list"></div>
                 </article>
               </div>
@@ -257,8 +263,10 @@
                   <div class="placement-icon">⌂</div>
                   <p class="eyebrow">YOUR PLACEMENT</p>
                   <h2 id="placement-company">Add your OJT company</h2>
+                  <span class="custom-company-badge placement-custom-badge" id="placement-custom-badge" hidden>Custom</span>
                   <p class="placement-detail" id="placement-detail">Your placement details help keep your training organized.</p>
                   <button class="button button-secondary button-full" data-view-link="companies">Explore companies <span>↗</span></button>
+                  <button class="button button-text button-full placement-add-custom" type="button" data-open-custom-company>Add custom company <span>＋</span></button>
                 </article>
                 <article class="panel week-card">
                   <div class="panel-heading"><div><p class="eyebrow">YOUR WEEK</p><h2>Show up, grow daily.</h2></div><span class="week-icon">✳</span></div>
@@ -274,7 +282,7 @@
 
           <section class="view" id="view-history" aria-labelledby="history-title">
             <div class="page-intro">
-              <div><p class="eyebrow">YOUR RECORD, AT A GLANCE</p><h1 id="history-title">My history</h1><p class="page-subtitle">A clear record of every shift and daily accomplishment.</p></div>
+              <div><p class="eyebrow">YOUR RECORD, AT A GLANCE</p><h1 id="history-title">My history</h1><p class="page-subtitle">A clear record of every shift and daily accomplishment.</p><div class="history-date-filter" id="history-date-filter" hidden><span id="history-date-label"></span><button type="button" class="button button-text" data-clear-history-date>Show all activity</button></div></div>
             </div>
             <div class="history-summary-grid">
               <article class="panel summary-chip"><span class="summary-icon">◷</span><div><small>Total hours</small><strong id="history-total-hours">0 hrs</strong></div></article>
@@ -296,6 +304,7 @@
           <section class="view" id="view-companies" aria-labelledby="companies-title">
             <div class="page-intro">
               <div><p class="eyebrow">FIND YOUR NEXT STEP</p><h1 id="companies-title">MOA company directory</h1><p class="page-subtitle">Explore listed OJT partners and keep useful options close.</p></div>
+              <button class="button button-primary" type="button" data-open-custom-company>Add custom company <span>＋</span></button>
             </div>
             <div class="directory-layout">
               <article class="panel directory-list-panel">
@@ -303,7 +312,7 @@
                   <label class="search-box"><span>⌕</span><input id="company-search" type="search" placeholder="Search name, area, industry…" autocomplete="off"></label>
                   <label class="select-wrap"><span class="sr-only">Filter by area</span><select id="company-area-filter" class="select-control"><option value="">All locations</option></select></label>
                   <label class="select-wrap"><span class="sr-only">Filter by industry</span><select id="industry-filter" class="select-control"><option value="">All industries</option></select></label>
-                  <label class="select-wrap"><span class="sr-only">Filter by MOA status</span><select id="company-status-filter" class="select-control"><option value="">All MOA statuses</option><option value="active">Active</option><option value="expiring">Expiring soon</option><option value="verify">Needs verification</option><option value="expired">Expired</option></select></label>
+                  <label class="select-wrap"><span class="sr-only">Filter by MOA status</span><select id="company-status-filter" class="select-control"><option value="">All MOA statuses</option><option value="custom">Custom</option><option value="active">Active</option><option value="expiring">Expiring soon</option><option value="verify">Needs verification</option><option value="expired">Expired</option></select></label>
                   <label class="bookmark-filter"><input id="bookmarks-only" type="checkbox"> Saved only</label>
                 </div>
                 <div class="current-placement-banner" id="current-placement-banner" hidden></div>
@@ -326,6 +335,7 @@
                   <label class="form-field"><span>From</span><input id="report-from" type="date"></label>
                   <label class="form-field"><span>To</span><input id="report-to" type="date"></label>
                 </div>
+                <p class="form-error report-range-error" id="report-range-error" role="alert" hidden>Choose a start date on or before the end date.</p>
                 <button class="button button-secondary" id="current-week">Use current week</button>
                 <div class="report-count-card"><span class="summary-icon">◷</span><div><strong id="report-shift-count">0 completed shifts</strong><small id="report-total">0.0 hours rendered</small></div></div>
                 <div class="report-actions"><button class="button button-primary" id="download-report">Download CSV <span>↓</span></button><button class="button button-secondary" id="print-report">Print DTR <span>↗</span></button></div>
@@ -388,23 +398,43 @@
     <dialog class="task-dialog" id="task-dialog">
       <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
       <form id="task-form">
-        <p class="eyebrow">A MOMENT WORTH KEEPING</p><h2>Log an accomplishment</h2><p class="dialog-subtitle">Capture what you worked on or learned today.</p>
+        <p class="eyebrow">A MOMENT WORTH KEEPING</p><h2 id="task-dialog-title">Log an accomplishment</h2><p class="dialog-subtitle">Capture what you worked on or learned today.</p>
         <label class="form-field"><span>What did you accomplish?</span><textarea id="task-description" name="description" rows="4" maxlength="500" placeholder="Describe a task, a new skill, or a small win…" required></textarea></label>
         <label class="form-field"><span>Category</span><select id="task-category" name="category" class="select-control"><option>Development</option><option>Documentation</option><option>Research</option><option>Meeting</option><option>Support</option><option>Admin</option><option>General</option></select></label>
         <label class="form-field"><span>Photo <small>Optional · JPG, PNG, or WebP up to 10 MB</small></span><input id="task-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="photo-upload-note">Images are compressed in your browser and included with your saved accomplishment.</small></label>
         <div class="task-photo-preview" id="task-photo-preview" hidden><img id="task-photo-preview-image" alt="Selected accomplishment photo preview"><button class="button button-text" type="button" id="remove-task-photo">Remove photo</button></div>
-        <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-task">Cancel</button><button class="button button-primary" type="submit">Save entry <span>✓</span></button></div>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-task">Cancel</button><button class="button button-primary" id="task-dialog-submit" type="submit">Save entry <span>✓</span></button></div>
       </form>
     </dialog>
     <dialog class="task-dialog photo-dialog" id="photo-dialog"><form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close photo">×</button></form><img id="photo-dialog-image" alt="Accomplishment photo"></dialog>
     <dialog class="task-dialog shift-dialog" id="shift-dialog">
       <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
       <form id="shift-form">
-        <p class="eyebrow">YOUR DTR, UP TO DATE</p><h2>Log a past shift</h2><p class="dialog-subtitle">Add a shift you forgot to record or one completed offline.</p>
+        <p class="eyebrow">YOUR DTR, UP TO DATE</p><h2 id="shift-dialog-title">Log a past shift</h2><p class="dialog-subtitle" id="shift-dialog-subtitle">Add a shift you forgot to record or one completed offline.</p>
         <div class="form-grid"><label class="form-field"><span>Date</span><input id="past-shift-date" type="date" required></label><label class="form-field"><span>Work setup</span><select id="past-shift-mode" class="select-control"><option value="on-site">On-site</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select></label><label class="form-field"><span>Clock in</span><input id="past-shift-in" type="time" required></label><label class="form-field"><span>Clock out</span><input id="past-shift-out" type="time" required></label><label class="form-field"><span>Break</span><select id="past-shift-break" class="select-control"></select></label></div>
         <label class="form-field"><span>Custom break minutes <small>Optional</small></span><input id="past-shift-custom-break" type="number" min="0" max="720" placeholder="Use a saved preset"></label>
+        <p class="shift-net-preview" id="shift-net-preview" aria-live="polite">Credited time: 7.0 hrs (420 min)</p>
         <p class="form-error" id="shift-form-error" hidden></p>
-        <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-shift">Cancel</button><button class="button button-primary" type="submit">Save shift <span>✓</span></button></div>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-shift">Cancel</button><button class="button button-primary" id="shift-dialog-submit" type="submit">Save shift <span>✓</span></button></div>
+      </form>
+    </dialog>
+    <dialog class="task-dialog custom-company-dialog" id="custom-company-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
+      <form id="custom-company-form">
+        <p class="eyebrow">YOUR PLACEMENT</p><h2>Add a custom company</h2><p class="dialog-subtitle">Save a company that isn’t listed in the MOA directory. It will become your active placement.</p>
+        <label class="form-field"><span>Company name</span><input id="custom-company-name" type="text" maxlength="160" required placeholder="Company or organization"></label>
+        <div class="form-grid">
+          <label class="form-field"><span>Industry</span><input id="custom-company-industry" type="text" maxlength="100" placeholder="e.g. Information technology"></label>
+          <label class="form-field"><span>Area / city</span><input id="custom-company-area" type="text" maxlength="100" placeholder="City or municipality"></label>
+          <label class="form-field"><span>Address / location</span><input id="custom-company-address" type="text" maxlength="180" placeholder="Office address or location"></label>
+          <label class="form-field"><span>Supervisor <small>Optional</small></span><input id="custom-company-supervisor" type="text" maxlength="120" placeholder="Supervisor's name"></label>
+          <label class="form-field form-field-wide"><span>MOA status <small>Optional</small></span><input id="custom-company-status" type="text" maxlength="100" placeholder="Custom / unlisted"></label>
+          <label class="form-field"><span>Department <small>Optional</small></span><input id="custom-company-department" type="text" maxlength="120" placeholder="Department or team"></label>
+          <label class="form-field"><span>Role / title <small>Optional</small></span><input id="custom-company-role" type="text" maxlength="120" placeholder="Your OJT role"></label>
+          <label class="form-field"><span>Supervisor contact <small>Optional</small></span><input id="custom-company-contact" type="text" maxlength="160" placeholder="Email or phone"></label>
+          <label class="form-field"><span>Work setup</span><select id="custom-company-work-mode" class="select-control"><option value="on-site">On-site</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select></label>
+        </div>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-custom-company">Cancel</button><button class="button button-primary" type="submit">Add and use this company <span>✓</span></button></div>
       </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

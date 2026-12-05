@@ -1,4 +1,4 @@
-import type { UserProfile, WorkspacePayload } from "./models";
+import type { CustomCompany, UserProfile, WorkspacePayload } from "./models";
 import { defaultProfile } from "./models";
 
 export const WORKSPACE_STORAGE_KEY = "interngrid.website.v2";
@@ -17,6 +17,25 @@ function decodeList<T>(value: unknown, fallback: T[]): T[] {
   } catch {
     return fallback;
   }
+}
+
+function decodeCustomCompanies(value: unknown): CustomCompany[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry): CustomCompany[] => {
+    if (!isRecord(entry) || typeof entry.id !== "string" || typeof entry.name !== "string" || !entry.name.trim()) return [];
+    const now = new Date().toISOString();
+    return [{
+      id: entry.id,
+      name: entry.name.trim(),
+      industry: String(entry.industry ?? ""),
+      area: String(entry.area ?? ""),
+      address: String(entry.address ?? ""),
+      supervisorName: String(entry.supervisorName ?? ""),
+      moaStatus: String(entry.moaStatus ?? ""),
+      createdAt: String(entry.createdAt ?? now),
+      updatedAt: String(entry.updatedAt ?? entry.createdAt ?? now),
+    }];
+  });
 }
 
 export function normalizeProfile(value: unknown): UserProfile {
@@ -62,6 +81,7 @@ export function normalizeProfile(value: unknown): UserProfile {
 export function createEmptyWorkspace(): WorkspacePayload {
   return {
     profile: defaultProfile(),
+    customCompanies: [],
     shifts: [],
     tasks: [],
     tombstones: [],
@@ -75,6 +95,7 @@ function migrateLegacyWorkspace(value: unknown): WorkspacePayload {
   const tasks = Array.isArray(value.tasks) ? value.tasks.filter(isRecord) : [];
   return {
     profile: legacyProfile,
+    customCompanies: decodeCustomCompanies(value.customCompanies),
     shifts: shifts.map((shift) => {
       const timeIn = String(shift.timeIn ?? new Date().toISOString());
       const date = String(shift.date ?? timeIn.slice(0, 10));
@@ -115,6 +136,7 @@ export function loadLocalWorkspace(): WorkspacePayload {
     }
     return {
       profile: normalizeProfile(parsed.profile),
+      customCompanies: decodeCustomCompanies(parsed.customCompanies),
       shifts: parsed.shifts as WorkspacePayload["shifts"],
       tasks: parsed.tasks as WorkspacePayload["tasks"],
       tombstones: Array.isArray(parsed.tombstones) ? parsed.tombstones as WorkspacePayload["tombstones"] : [],

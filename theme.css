@@ -490,6 +490,124 @@ html[data-theme="dark"] .nudge-card { border-color: var(--line); background: var
 html[data-theme="dark"] .mobile-nav { border-color: var(--line); background: color-mix(in srgb, var(--surface) 96%, transparent); }
 html[data-theme="dark"] .sidebar-tip { border-color: var(--line); background: var(--surface-muted); }
 
+html[data-theme="dark"] {
+  --ink: #e6ece8;
+  --ink-soft: #c4cec8;
+  --muted: #9aa79f;
+  --line: var(--theme-line);
+  --paper: var(--theme-canvas);
+  --surface: var(--theme-surface);
+  --surface-muted: var(--theme-surface-muted);
+}
+html[data-theme] .button-primary { background: var(--brand-dark); }
+html[data-theme] .button-primary:hover { background: var(--green-dark); }
+html[data-theme="dark"] .placement-card,
+html[data-theme="dark"] .nudge-card,
+html[data-theme="dark"] .clock-panel,
+html[data-theme="dark"] .task-row,
+html[data-theme="dark"] .week-card,
+html[data-theme="dark"] .sidebar-tip,
+html[data-theme="dark"] .landing-feature-card,
+html[data-theme="dark"] .workflow-card,
+html[data-theme="dark"] .landing-cta,
+html[data-theme="dark"] .dtr-mini-preview {
+  border-color: var(--line);
+  background: var(--surface-muted);
+}
+html[data-theme="dark"] .landing-screen {
+  background: radial-gradient(ellipse at 82% 28%, color-mix(in srgb, var(--green) 8%, transparent), transparent 34%), var(--paper);
+}
+html[data-theme="dark"] .workflow-card-large,
+html[data-theme="dark"] .landing-cta {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--green) 7%, var(--surface-muted)), var(--surface) 78%);
+}
+html[data-theme="dark"] .placement-icon,
+html[data-theme="dark"] .nudge-spark {
+  background: color-mix(in srgb, var(--green) 14%, var(--surface));
+  color: color-mix(in srgb, var(--green) 70%, white);
+}
+html[data-theme="dark"] .placement-card .eyebrow,
+html[data-theme="dark"] .placement-detail,
+html[data-theme="dark"] .placement-card .button-secondary,
+html[data-theme="dark"] .nudge-card p,
+html[data-theme="dark"] .nudge-card strong { color: #b6c1ba; }
+html[data-theme="dark"] .nudge-card strong { color: #e1e8e3; }
+html[data-theme="dark"] .clock-heading-icon,
+html[data-theme="dark"] .task-mark,
+html[data-theme="dark"] .summary-icon,
+html[data-theme="dark"] .history-row-icon,
+html[data-theme="dark"] .company-logo,
+html[data-theme="dark"] .detail-empty > span,
+html[data-theme="dark"] .week-summary-icon,
+html[data-theme="dark"] .landing-feature-card > span {
+  background: color-mix(in srgb, var(--green) 14%, var(--surface));
+  color: color-mix(in srgb, var(--green) 74%, white);
+}
+html[data-theme="dark"] .company-status.custom,
+html[data-theme="dark"] .custom-company-badge {
+  border-color: color-mix(in srgb, var(--green) 32%, var(--line));
+  background: color-mix(in srgb, var(--green) 16%, var(--surface));
+  color: color-mix(in srgb, var(--green) 68%, white);
+}
+html[data-theme="dark"] .week-day { border: 0; background: transparent; color: #aab5ae; }
+html[data-theme="dark"] .week-day i { border-color: var(--line); color: #b6c1ba; }
+html[data-theme="dark"] .week-day.has-shift i,
+html[data-theme="dark"] .week-day.is-selected i,
+html[data-theme="dark"] .week-day:hover i {
+  border-color: color-mix(in srgb, var(--green) 55%, var(--line));
+  background: color-mix(in srgb, var(--green) 19%, var(--surface));
+  color: color-mix(in srgb, var(--green) 70%, white);
+}
+html[data-theme="dark"] .week-day.is-today { color: color-mix(in srgb, var(--green) 70%, white); }
+html[data-theme="dark"] .quick-task-form input,
+html[data-theme="dark"] .company-card,
+html[data-theme="dark"] .search-box,
+html[data-theme="dark"] .select-control,
+html[data-theme="dark"] .custom-company-dialog,
+html[data-theme="dark"] .task-dialog { border-color: var(--line); background: var(--surface); color: var(--ink); }
+html[data-theme="dark"] .history-date-filter,
+html[data-theme="dark"] .shift-net-preview { border-color: var(--line); background: var(--surface-muted); color: var(--ink-soft); }
+html[data-theme="dark"] .entry-action { border-color: var(--line); background: var(--surface); color: #c2cdc6; }
+html[data-theme="dark"] .entry-action-remove { color: #e5a49b; }
+html[data-theme="dark"] .report-range-error { color: #f0a69d; }
+
+.custom-company-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--green) 22%, var(--line));
+  border-radius: 20px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 8px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.placement-custom-badge { margin: -1px 0 8px; }
+.placement-custom-badge[hidden] { display: none; }
+.setup-add-custom { margin: -4px 0 12px; }
+.quick-task-form { display: flex; gap: 8px; margin-top: 15px; }
+.quick-task-form input { min-width: 0; min-height: 38px; flex: 1; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 10px; }
+.quick-task-form .button { min-height: 38px; }
+.entry-actions { display: flex; flex: 0 0 auto; gap: 5px; margin-left: auto; }
+.entry-action { min-height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: #65736b; cursor: pointer; font-size: 8px; font-weight: 600; transition: background .14s ease, color .14s ease, border-color .14s ease; }
+.entry-action:hover { border-color: color-mix(in srgb, var(--green) 35%, var(--line)); color: var(--green-dark); }
+.entry-action-remove { color: #a35b52; }
+.history-date-filter { display: flex; width: fit-content; align-items: center; gap: 9px; margin-top: 11px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink-soft); font-size: 9px; }
+.history-date-filter[hidden] { display: none; }
+.week-day { padding: 0; border: 0; background: transparent; cursor: pointer; transition: color .14s ease; }
+.week-day i { transition: background .14s ease, border-color .14s ease, color .14s ease; }
+.week-day:hover i,
+.week-day.is-selected i { border-color: color-mix(in srgb, var(--green) 46%, var(--line)); background: var(--green-soft); color: var(--green-dark); }
+.shift-net-preview { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-muted); color: var(--ink-soft); font-size: 10px; font-weight: 600; }
+.report-range-error { margin: 8px 0 0; }
+.custom-company-dialog { max-height: min(90vh, 840px); overflow-y: auto; overscroll-behavior: contain; }
+.custom-company-dialog #custom-company-form { display: grid; gap: 13px; }
+.custom-company-dialog .form-grid { gap: 10px; }
+.custom-company-dialog .form-field-wide { grid-column: 1 / -1; }
+.task-row, .history-row, .company-card, .panel, .button, .week-day i { transition-timing-function: cubic-bezier(.2, .75, .25, 1); }
+.task-row:hover, .history-row:hover { border-color: color-mix(in srgb, var(--green) 20%, var(--line)); }
+
 @media (max-width: 900px) {
   .landing-main { gap: 25px; }
   .landing-copy h1 { font-size: clamp(45px, 7vw, 61px); }
@@ -557,6 +675,13 @@ html[data-theme="dark"] .sidebar-tip { border-color: var(--line); background: va
   .history-heading-actions { align-items: flex-end; flex-direction: column-reverse; gap: 5px; }
   .history-heading-actions .button { padding: 0 7px; font-size: 8px; white-space: nowrap; }
   .directory-search { grid-template-columns: 1fr; }
+  .quick-task-form { align-items: stretch; flex-direction: column; }
+  .quick-task-form .button { width: 100%; }
+  .history-row { flex-wrap: wrap; }
+  .history-row-copy { flex-basis: calc(100% - 58px); }
+  .history-row .entry-actions { margin-left: 44px; }
+  .task-row { flex-wrap: wrap; }
+  .task-row .entry-actions { margin-left: 39px; }
   .bookmark-filter { grid-column: auto; }
   .account-menu-copy { display: none; }
   .account-menu > summary { gap: 0; }
