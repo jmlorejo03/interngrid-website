@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7f5">
+    <meta name="description" content="InternGrid — your OJT hours, shifts, and accomplishments in one calm workspace.">
+    <title>InternGrid — OJT workspace</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="theme.css">
+    <script type="module" src="/companies.js"></script>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <section class="flow-screen landing-screen active" id="landing-screen" aria-labelledby="landing-title">
+      <header class="landing-nav">
+        <a class="brand" href="#" aria-label="InternGrid home"><span class="brand-mark">ig</span><span class="brand-name">intern<span>grid</span></span></a>
+        <a class="landing-nav-link" href="#how-it-works">Why InternGrid <span>↓</span></a>
+      </header>
+      <main class="landing-main">
+        <div class="landing-copy">
+          <p class="eyebrow"><span class="landing-dot"></span> YOUR OJT, IN GOOD HANDS</p>
+          <h1 id="landing-title">Make your<br><span>hours count.</span></h1>
+          <p class="landing-lead">A calmer way to track your training, celebrate what you learn, and stay on course—one workday at a time.</p>
+          <div class="landing-actions">
+            <button class="button button-primary google-button" id="google-sign-in" data-google-sign-in><span class="google-g" aria-hidden="true">G</span><span data-google-label>Continue with Google</span></button>
+            <button class="button button-secondary guest-button" id="start-as-guest" data-start-guest>Start as guest <span>↗</span></button>
+          </div>
+          <p class="landing-privacy">Your workspace is private. Start locally, then connect a Google account any time to sync it.</p>
+        </div>
+        <div class="landing-art" aria-label="Preview of OJT progress">
+          <div class="landing-orbit orbit-one"></div><div class="landing-orbit orbit-two"></div>
+          <article class="landing-preview-card">
+            <div class="preview-card-top"><span class="preview-brand-mark">ig</span><span class="soft-badge">YOUR OJT JOURNEY</span></div>
+            <p class="preview-welcome">A little progress adds up.</p>
+            <div class="landing-goal-control"><span class="preview-small">TRAINING GOAL</span><div class="landing-goal-pills" id="landing-goal-pills"></div></div>
+            <div class="preview-progress-row"><div class="landing-progress-ring" id="landing-progress-ring"><strong id="landing-progress-percent">0%</strong></div><div><span class="preview-small">HOURS COMPLETE</span><strong class="preview-hours"><span id="landing-hours-completed">0.0</span> <small>/ <span id="landing-hours-target">486</span> hrs</small></strong><span class="preview-company" id="landing-shift-preview">09:00 AM – 05:00 PM · 7 net hrs</span></div></div>
+            <div class="preview-line"></div>
+            <div class="preview-bottom landing-preview-bottom"><div class="landing-format-toggle" role="group" aria-label="Preview time format"><button type="button" class="selected" data-landing-format="12" aria-pressed="true">12h</button><button type="button" data-landing-format="24" aria-pressed="false">24h</button></div><span id="landing-projection">About 43 workdays to goal</span></div>
+          </article>
+          <span class="landing-spark spark-a">✳</span><span class="landing-spark spark-b">✦</span>
+          <div class="landing-caption">A workspace for the work you’re becoming.</div>
+        </div>
+      </main>
+      <section class="landing-how" id="how-it-works">
+        <div class="landing-section-heading"><p class="eyebrow">A CLEAR PATH THROUGH OJT</p><h2>One thoughtful step at a time.</h2><p>Set up your rhythm, find the right partner, and keep a record you can stand behind.</p></div>
+        <div class="workflow-grid">
+          <article class="workflow-card workflow-card-large"><span class="workflow-number">01</span><span class="workflow-icon">◷</span><h3>Set your target & schedule</h3><p>Choose your required hours, workdays, breaks, and preferred 12h or 24h time display.</p><div class="workflow-chips"><span>300–600+ hours</span><span>Custom breaks</span><span>Live projection</span></div></article>
+          <article class="workflow-card"><span class="workflow-number">02</span><span class="workflow-icon">⌂</span><h3>Explore 64+ MOA partners</h3><p>Browse locations and listed terms, add a placement, or choose later.</p><button class="workflow-link" type="button" data-start-guest>Browse at setup ↗</button></article>
+          <article class="workflow-card"><span class="workflow-number">03</span><span class="workflow-icon">▤</span><h3>Export coordinator-ready DTRs</h3><p>Print or save a PDF with your shifts, accomplishments, and intern/supervisor signature lines—or export CSV.</p><span class="workflow-caption">Print · PDF · CSV</span></article>
+        </div>
+      </section>
+      <section class="landing-feature-grid" id="landing-features">
+        <div class="landing-section-heading"><p class="eyebrow">MADE FOR THE WHOLE JOURNEY</p><h2>More than a clock.</h2></div>
+        <div class="landing-feature-cards">
+          <article class="landing-feature-card"><span>↗</span><div><h3>Every shift, accounted for</h3><p>Live clock-in/out plus manual past-shift logging when life gets busy.</p></div></article>
+          <article class="landing-feature-card"><span>✳</span><div><h3>Keep the little wins</h3><p>Daily accomplishment notes—and optional photo memories from your workday.</p></div></article>
+          <article class="landing-feature-card"><span>◐</span><div><h3>A space that feels like yours</h3><p>Light, dark, or system theme with six expressive accent colors.</p></div></article>
+          <article class="landing-feature-card"><span>⌑</span><div><h3>Private by default</h3><p>Start on this browser. Connect Google when you’re ready to sync your workspace.</p></div></article>
+        </div>
+      </section>
+      <section class="landing-cta" id="landing-actions">
+        <div><p class="eyebrow">YOUR NEXT STEP STARTS HERE</p><h2>Make your hours count.</h2><p>Your workspace stays yours—saved on this browser, with Google sync when you choose.</p></div>
+        <div class="landing-cta-actions"><button class="button button-primary google-button" data-google-sign-in><span class="google-g" aria-hidden="true">G</span><span data-google-label>Continue with Google</span></button><button class="button button-secondary guest-button" data-start-guest>Start as guest <span>↗</span></button></div>
+      </section>
+      <p class="landing-config-note" id="supabase-config-note" role="status"></p>
+    </section>
+
+    <section class="flow-screen setup-screen" id="setup-screen" aria-labelledby="setup-title">
+      <header class="setup-header">
+        <a class="brand" href="#" data-go-landing aria-label="Back to InternGrid landing page"><span class="brand-mark">ig</span><span class="brand-name">intern<span>grid</span></span></a>
+        <div class="setup-progress-label"><span id="setup-step-label">STEP 1 OF 2</span><div class="setup-progress-track"><i id="setup-progress-bar"></i></div></div>
+        <button class="button button-text" id="setup-exit">Back to landing</button>
+      </header>
+      <main class="setup-main">
+        <div class="setup-heading"><p class="eyebrow" id="setup-eyebrow">LET’S MAKE THIS YOURS</p><h1 id="setup-title">Start with the basics.</h1><p id="setup-subtitle">A few details help shape your training plan. You can update everything later.</p></div>
+        <form id="setup-form" novalidate>
+          <div class="setup-step active" data-setup-step="profile">
+            <section class="setup-card">
+              <div class="setup-section-title"><span class="setup-section-icon">◉</span><div><h2>Your details</h2><p>Just the essentials for your OJT record.</p></div></div>
+              <div class="form-grid">
+                <label class="form-field"><span>Full name</span><input id="setup-full-name" name="fullName" type="text" autocomplete="name" required placeholder="Enter your full name"></label>
+                <label class="form-field"><span>Student ID <small>Optional</small></span><input id="setup-student-id" name="studentId" type="text" placeholder="Your student number"></label>
+                <label class="form-field"><span>School / university</span><input id="setup-school" name="schoolName" type="text" placeholder="Your school"></label>
+                <label class="form-field"><span>Course / program</span><input id="setup-course" name="course" type="text" placeholder="e.g. BS Information Technology"></label>
+              </div>
+            </section>
+            <section class="setup-card">
+              <div class="setup-section-title"><span class="setup-section-icon">◷</span><div><h2>Hours & schedule</h2><p>Plan your training day and estimate your finish.</p></div></div>
+              <div class="schedule-top-grid">
+                <div class="form-field"><span>Required OJT hours</span><div class="quick-chips" id="target-hour-chips"></div><input id="setup-target-hours" type="number" min="1" max="10000" value="486" required></div>
+                <label class="form-field"><span>OJT start date</span><input id="setup-start-date" type="date"></label>
+              </div>
+              <div class="schedule-preset-block"><span class="sub-label">WORK-DAY PRESETS</span><div class="quick-chips" id="workday-presets"></div></div>
+              <div class="weekday-toggle-row" id="weekday-toggles"></div>
+              <div class="schedule-bottom-grid">
+                <label class="form-field"><span>Shift starts</span><input id="setup-shift-start" type="time" value="09:00"></label>
+                <label class="form-field"><span>Shift ends</span><input id="setup-shift-end" type="time" value="17:00"></label>
+                <div class="form-field"><span>Break presets <small>Select more than one</small></span><div id="break-preset-toggles" class="break-preset-toggles"></div><div class="custom-break-row"><input id="custom-break-minutes" type="number" min="0" max="720" placeholder="Custom minutes"><button class="button button-secondary" type="button" id="add-custom-break">Add break</button></div></div>
+              </div>
+              <div class="schedule-estimate" id="schedule-estimate"><span>✳</span><div><strong id="daily-net-hours">7.0 net hrs/day</strong><p id="completion-estimate">Add a start date for a projected completion estimate.</p></div></div>
+            </section>
+            <section class="setup-card appearance-setup-card">
+              <div class="setup-section-title"><span class="setup-section-icon">✳</span><div><h2>Appearance & time</h2><p>Choose the feel of your workspace and DTR.</p></div></div>
+              <div class="appearance-setup-grid">
+                <div class="appearance-choices">
+                  <label class="form-field"><span>Theme mode</span><select id="setup-theme-mode" class="select-control"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+                  <div class="form-field"><span>Accent color</span><div class="accent-swatches" id="setup-accent-swatches"></div></div>
+                  <fieldset class="time-format-field"><legend>Time format</legend><label><input type="radio" name="setup-time-format" value="12" checked><span>12-hour <small>4:30 PM</small></span></label><label><input type="radio" name="setup-time-format" value="24"><span>24-hour <small>16:30</small></span></label></fieldset>
+                </div>
+                <article class="dtr-mini-preview" id="setup-dtr-preview"><div class="dtr-preview-top"><span>INTERNGRID</span><span>DAILY TIME RECORD</span></div><div class="dtr-preview-person"><span class="avatar" id="setup-preview-avatar">IG</span><div><strong id="setup-preview-name">Guest workspace</strong><small id="setup-preview-course">Course / program not set</small></div></div><div class="dtr-preview-rule"></div><div class="dtr-preview-values"><span>Clock in<strong id="setup-preview-clock-in">9:00 AM</strong></span><span>Clock out<strong id="setup-preview-clock-out">5:00 PM</strong></span><span>Net hours<strong id="setup-preview-net">7.0 hrs</strong></span></div></article>
+              </div>
+            </section>
+            <div class="setup-actions"><span>Step 1 of 2 · Your placement comes next</span><button class="button button-primary" type="button" id="continue-to-companies">Choose a company <span>→</span></button></div>
+          </div>
+          <div class="setup-step" data-setup-step="company">
+            <div class="setup-company-layout">
+              <section class="setup-card setup-company-browse">
+                <div class="setup-section-title"><span class="setup-section-icon">⌂</span><div><h2>MOA partner companies</h2><p>Search the directory, or choose later and add a placement any time.</p></div></div>
+                <label class="search-box setup-company-search"><span>⌕</span><input id="setup-company-search" type="search" placeholder="Search name, area, address…"></label>
+                <div class="setup-company-filters"><label class="form-field"><span>Area / location</span><select id="setup-area-filter" class="select-control"><option value="">All locations</option></select></label><label class="form-field"><span>Industry</span><select id="setup-industry-filter" class="select-control"><option value="">All industries</option></select></label></div>
+                <div class="setup-company-list" id="setup-company-list"></div>
+              </section>
+              <section class="setup-card setup-company-detail" id="setup-company-detail"><div class="detail-empty"><span>⌂</span><h2>Choose your placement.</h2><p>Select a listed partner to review its details.</p></div></section>
+            </div>
+            <div class="setup-actions setup-company-actions"><button class="button button-secondary" type="button" id="back-to-profile">← Back to your details</button><button class="button button-text" type="button" id="choose-later">Choose later <span>→</span></button></div>
+            <p class="directory-disclaimer">MOA dates and listings are an aid only. Confirm current validity and placement details with your school OJT coordinator.</p>
+          </div>
+        </form>
+      </main>
+    </section>
+
+    <div class="app-shell" id="workspace-shell" hidden>
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <a class="brand" href="#" data-view-link="dashboard" aria-label="InternGrid home">
+          <span class="brand-mark">ig</span>
+          <span class="brand-name">intern<span>grid</span></span>
+        </a>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="side-nav">
+          <button class="nav-link active" data-view-link="dashboard"><span class="nav-icon icon-home"></span>Overview</button>
+          <button class="nav-link" data-view-link="history"><span class="nav-icon icon-history"></span>My history</button>
+          <button class="nav-link" data-view-link="companies"><span class="nav-icon icon-company"></span>Companies</button>
+          <button class="nav-link" data-view-link="reports"><span class="nav-icon icon-report"></span>Reports</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-tip">
+            <span class="tip-icon">✳</span>
+            <p><strong>One day at a time.</strong><br>Every hour brings you closer.</p>
+          </div>
+          <button class="profile-shortcut" data-view-link="settings">
+            <span class="avatar" id="sidebar-avatar">IG</span>
+            <span class="profile-shortcut-copy"><strong id="sidebar-name">Guest workspace</strong><small id="sidebar-account-status">Guest mode · Saved on this browser</small></span>
+            <span class="shortcut-arrow">↗</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+          <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-slash">/</span><strong id="page-heading">Overview</strong></div>
+          <details class="account-menu" id="account-menu">
+            <summary class="top-profile" aria-label="Account and sync status"><span class="avatar avatar-small" id="top-avatar">IG</span><span class="account-menu-copy"><strong id="top-name">Guest workspace</strong><small id="top-account-status">Guest mode · Saved on this browser</small></span><span class="chevron">⌄</span></summary>
+            <div class="account-menu-popover"><strong id="account-menu-name">Guest workspace</strong><span id="account-menu-email">Guest mode</span><div class="sync-status" id="sync-status"><i></i><span>Saved on this browser</span></div><button class="button button-secondary" id="account-auth-action">Connect Google</button><button class="button button-text" id="sign-out-action" hidden>Sign out</button></div>
+          </details>
+        </header>
+
+        <main class="page-content">
+          <section class="view active" id="view-dashboard" aria-labelledby="dashboard-title">
+            <div class="page-intro">
+              <div>
+                <p class="eyebrow" id="today-label"></p>
+                <h1 id="dashboard-title">A good day to make progress.</h1>
+                <p class="page-subtitle" id="welcome-copy">Your OJT hours and daily wins, all in one place.</p>
+              </div>
+              <div class="page-intro-actions"><button class="button button-secondary" data-open-shift><span>＋</span> Log past shift</button><button class="button button-secondary" data-view-link="settings"><span class="button-symbol">⚙</span> Edit profile</button></div>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card stat-card-primary">
+                <div class="stat-top"><span>Hours completed</span><span class="stat-icon">◷</span></div>
+                <div class="stat-value"><span id="hours-completed">0</span><small>hrs</small></div>
+                <div class="stat-foot"><span class="status-dot"></span><span id="hours-foot">Your journey starts here</span></div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span>Hours remaining</span><span class="stat-icon">◎</span></div>
+                <div class="stat-value"><span id="hours-remaining">0.0</span><small>hrs</small></div>
+                <div class="stat-foot muted" id="target-foot">Based on your training goal</div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span>Shifts logged</span><span class="stat-icon">▤</span></div>
+                <div class="stat-value"><span id="shifts-count">0</span><small>days</small></div>
+                <div class="stat-foot muted">Completed work sessions</div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span>Accomplishments</span><span class="stat-icon">✳</span></div>
+                <div class="stat-value"><span id="tasks-count">0</span><small>entries</small></div>
+                <div class="stat-foot muted">Things you have learned and done</div>
+              </article>
+            </div>
+
+            <div class="dashboard-grid">
+              <div class="dashboard-main-column">
+                <article class="panel progress-panel">
+                  <div class="panel-heading">
+                    <div><p class="eyebrow">YOUR OJT JOURNEY</p><h2>Training progress</h2></div>
+                    <span class="soft-badge" id="completion-badge">0% complete</span>
+                  </div>
+                  <div class="progress-content">
+                    <div class="progress-ring" id="progress-ring" role="img" aria-label="0 percent complete"><div><strong id="progress-percent">0%</strong><span>completed</span></div></div>
+                    <div class="progress-details">
+                      <p class="progress-lead"><strong id="progress-hours">0.0 hours</strong><br><span id="company-progress-copy">Set your OJT placement to personalize your workspace.</span></p>
+                      <div class="progress-track"><span id="progress-bar"></span></div>
+                      <div class="progress-legend"><span><i class="legend-dot done-dot"></i>Completed</span><span><i class="legend-dot left-dot"></i>To go</span></div>
+                      <div class="progress-meta"><span>Training goal</span><strong id="target-hours-label">0 hours</strong></div>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="panel clock-panel">
+                  <div class="clock-panel-head">
+                    <div class="clock-heading-icon">◷</div>
+                    <div><p class="eyebrow" id="clock-status">READY WHEN YOU ARE</p><h2 id="clock-title">Start your workday</h2></div>
+                    <span class="live-pill" id="live-pill"><i></i> Ready</span>
+                  </div>
+                  <div class="clock-controls">
+                    <label class="field-label" for="break-select">Break</label>
+                    <select id="break-select" class="select-control">
+                      <option value="0">No break</option>
+                      <option value="15">15 minutes</option>
+                      <option value="30">30 minutes</option>
+                      <option value="60" selected>1 hour</option>
+                    </select>
+                    <label class="field-label mode-label" for="work-mode">Work mode</label>
+                    <select id="work-mode" class="select-control">
+                      <option value="On-site">On-site</option>
+                      <option value="Remote">Remote</option>
+                      <option value="Hybrid">Hybrid</option>
+                    </select>
+                    <button class="button button-primary clock-action" id="clock-button"><span id="clock-button-symbol">↗</span><span id="clock-button-label">Clock in</span></button>
+                  </div>
+                  <p class="clock-note" id="clock-note">Your break time is deducted from the shift total.</p>
+                </article>
+
+                <article class="panel accomplishments-panel">
+                  <div class="panel-heading">
+                    <div><p class="eyebrow">KEEP THE LITTLE WINS</p><h2>Today's accomplishments</h2></div>
+                    <button class="button button-text" data-open-task><span class="plus">＋</span> Add entry</button>
+                  </div>
+                  <div id="today-tasks" class="task-list"></div>
+                </article>
+              </div>
+
+              <aside class="dashboard-side-column">
+                <article class="panel placement-card">
+                  <div class="placement-icon">⌂</div>
+                  <p class="eyebrow">YOUR PLACEMENT</p>
+                  <h2 id="placement-company">Add your OJT company</h2>
+                  <p class="placement-detail" id="placement-detail">Your placement details help keep your training organized.</p>
+                  <button class="button button-secondary button-full" data-view-link="companies">Explore companies <span>↗</span></button>
+                </article>
+                <article class="panel week-card">
+                  <div class="panel-heading"><div><p class="eyebrow">YOUR WEEK</p><h2>Show up, grow daily.</h2></div><span class="week-icon">✳</span></div>
+                  <div class="week-days" id="week-days"></div>
+                  <div class="week-summary"><span class="week-summary-icon">✓</span><span id="week-summary">Your logged days will appear here.</span></div>
+                </article>
+                <article class="nudge-card">
+                  <span class="nudge-spark">✳</span><p><strong>Keep showing up.</strong><br>Small steps add up to something big.</p>
+                </article>
+              </aside>
+            </div>
+          </section>
+
+          <section class="view" id="view-history" aria-labelledby="history-title">
+            <div class="page-intro">
+              <div><p class="eyebrow">YOUR RECORD, AT A GLANCE</p><h1 id="history-title">My history</h1><p class="page-subtitle">A clear record of every shift and daily accomplishment.</p></div>
+            </div>
+            <div class="history-summary-grid">
+              <article class="panel summary-chip"><span class="summary-icon">◷</span><div><small>Total hours</small><strong id="history-total-hours">0 hrs</strong></div></article>
+              <article class="panel summary-chip"><span class="summary-icon">▤</span><div><small>Completed shifts</small><strong id="history-shift-count">0</strong></div></article>
+              <article class="panel summary-chip"><span class="summary-icon">✳</span><div><small>Accomplishments</small><strong id="history-task-count">0</strong></div></article>
+            </div>
+            <div class="history-layout">
+              <article class="panel history-panel">
+                <div class="panel-heading"><div><p class="eyebrow">ATTENDANCE</p><h2>Shift log</h2></div><div class="history-heading-actions"><span class="soft-badge" id="history-shifts-badge">0 shifts</span><button class="button button-secondary" data-open-shift>＋ Log past shift</button></div></div>
+                <div id="history-shifts" class="history-list"></div>
+              </article>
+              <article class="panel history-panel">
+                <div class="panel-heading"><div><p class="eyebrow">DAILY NOTES</p><h2>Accomplishments</h2></div><button class="button button-text" data-open-task><span class="plus">＋</span> Add</button></div>
+                <div id="history-tasks" class="history-list"></div>
+              </article>
+            </div>
+          </section>
+
+          <section class="view" id="view-companies" aria-labelledby="companies-title">
+            <div class="page-intro">
+              <div><p class="eyebrow">FIND YOUR NEXT STEP</p><h1 id="companies-title">MOA company directory</h1><p class="page-subtitle">Explore listed OJT partners and keep useful options close.</p></div>
+            </div>
+            <div class="directory-layout">
+              <article class="panel directory-list-panel">
+                <div class="directory-search">
+                  <label class="search-box"><span>⌕</span><input id="company-search" type="search" placeholder="Search name, area, industry…" autocomplete="off"></label>
+                  <label class="select-wrap"><span class="sr-only">Filter by area</span><select id="company-area-filter" class="select-control"><option value="">All locations</option></select></label>
+                  <label class="select-wrap"><span class="sr-only">Filter by industry</span><select id="industry-filter" class="select-control"><option value="">All industries</option></select></label>
+                  <label class="select-wrap"><span class="sr-only">Filter by MOA status</span><select id="company-status-filter" class="select-control"><option value="">All MOA statuses</option><option value="active">Active</option><option value="expiring">Expiring soon</option><option value="verify">Needs verification</option><option value="expired">Expired</option></select></label>
+                  <label class="bookmark-filter"><input id="bookmarks-only" type="checkbox"> Saved only</label>
+                </div>
+                <div class="current-placement-banner" id="current-placement-banner" hidden></div>
+                <p class="results-count" id="company-count"></p>
+                <div class="company-results" id="company-results"></div>
+              </article>
+              <article class="panel company-detail-panel" id="company-detail"><div class="detail-empty"><span>⌂</span><h2>Find a place to grow.</h2><p>Select a company to review its listed details.</p></div></article>
+            </div>
+            <p class="directory-disclaimer">Directory information is an aid only. Confirm current MOA validity and placement details with your school OJT coordinator.</p>
+          </section>
+
+          <section class="view" id="view-reports" aria-labelledby="reports-title">
+            <div class="page-intro">
+              <div><p class="eyebrow">READY WHEN YOU NEED IT</p><h1 id="reports-title">Reports & DTR</h1><p class="page-subtitle">Review your recorded training time and prepare a shareable report.</p></div>
+            </div>
+            <div class="report-layout">
+              <article class="panel report-options">
+                <div class="panel-heading"><div><p class="eyebrow">BUILD YOUR REPORT</p><h2>Choose a date range</h2></div><span class="report-icon">▤</span></div>
+                <div class="date-fields">
+                  <label class="form-field"><span>From</span><input id="report-from" type="date"></label>
+                  <label class="form-field"><span>To</span><input id="report-to" type="date"></label>
+                </div>
+                <button class="button button-secondary" id="current-week">Use current week</button>
+                <div class="report-count-card"><span class="summary-icon">◷</span><div><strong id="report-shift-count">0 completed shifts</strong><small id="report-total">0.0 hours rendered</small></div></div>
+                <div class="report-actions"><button class="button button-primary" id="download-report">Download CSV <span>↓</span></button><button class="button button-secondary" id="print-report">Print DTR <span>↗</span></button></div>
+                <p class="report-note">Your report is created in this browser from your saved records. Use your browser's print dialog to save a PDF.</p>
+              </article>
+              <article class="panel report-preview">
+                <div class="preview-head"><div><p class="eyebrow">REPORT PREVIEW</p><h2>Daily Time Record</h2></div><span class="soft-badge">DTR</span></div>
+                <div class="preview-profile"><span class="avatar" id="report-avatar">IG</span><div><strong id="report-name">Guest workspace</strong><small id="report-company">OJT placement not set</small></div></div>
+                <p class="report-profile-meta" id="report-profile-meta"></p>
+                <div class="table-wrap"><table><thead><tr><th>Date</th><th>Clock in</th><th>Clock out</th><th>Break</th><th>Hours</th></tr></thead><tbody id="report-rows"></tbody></table></div>
+                <div class="report-accomplishments"><h3>Daily accomplishment log</h3><div id="report-tasks"></div></div>
+                <div class="preview-total"><span>Total recorded</span><strong id="preview-hours">0.0 hrs</strong></div>
+                <div class="signature-grid"><div>Intern signature</div><div>Supervisor signature</div></div>
+              </article>
+            </div>
+          </section>
+
+          <section class="view" id="view-settings" aria-labelledby="settings-title">
+            <div class="page-intro">
+              <div><p class="eyebrow">MAKE THIS SPACE YOURS</p><h1 id="settings-title">Profile & settings</h1><p class="page-subtitle">Your details help personalize your OJT workspace and reports.</p></div>
+            </div>
+            <form class="panel settings-form" id="profile-form">
+              <div class="settings-section-head"><span class="settings-icon">◉</span><div><h2>Your details</h2><p>These details are saved in this browser.</p></div></div>
+              <div class="settings-form-grid">
+                <label class="form-field"><span>Full name</span><input id="profile-name" name="fullName" type="text" placeholder="Enter your full name" autocomplete="name" required></label>
+                <label class="form-field"><span>Student ID <small>Optional</small></span><input id="profile-student-id" name="studentId" type="text" placeholder="Your student number"></label>
+                <label class="form-field"><span>School / university</span><input id="profile-school" name="schoolName" type="text" placeholder="Your school"></label>
+                <label class="form-field"><span>Course / program</span><input id="profile-course" name="course" type="text" placeholder="e.g. BS Information Technology"></label>
+                <label class="form-field"><span>OJT company</span><input id="profile-company" name="companyName" type="text" placeholder="Company or placement name"></label>
+                <label class="form-field"><span>Department</span><input id="profile-department" name="department" type="text" placeholder="Department or team"></label>
+                <label class="form-field"><span>Role / title</span><input id="profile-role" name="roleTitle" type="text" placeholder="Your OJT role"></label>
+                <label class="form-field"><span>Supervisor <small>Optional</small></span><input id="profile-supervisor" name="supervisorName" type="text" placeholder="Supervisor's name"></label>
+                <label class="form-field"><span>Supervisor contact</span><input id="profile-supervisor-contact" name="supervisorContact" type="text" placeholder="Email or phone"></label>
+                <label class="form-field"><span>Work setup</span><select id="profile-work-mode" name="workMode" class="select-control"><option value="on-site">On-site</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select></label>
+                <label class="form-field"><span>Required OJT hours</span><input id="profile-target" name="targetHours" type="number" min="1" max="10000" step="1" required></label>
+                <label class="form-field"><span>OJT start date</span><input id="profile-start-date" name="targetStartDate" type="date"></label>
+                <label class="form-field"><span>Shift starts</span><input id="profile-shift-start" name="shiftStart" type="time"></label>
+                <label class="form-field"><span>Shift ends</span><input id="profile-shift-end" name="shiftEnd" type="time"></label>
+                <label class="form-field"><span>Theme mode</span><select id="profile-theme-mode" name="themeMode" class="select-control"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+              </div>
+              <div class="settings-block"><span class="sub-label">WORK-DAY PRESETS</span><div class="quick-chips" id="settings-workday-presets"></div><div class="weekday-toggle-row" id="settings-weekday-toggles"></div></div>
+              <div class="settings-block settings-inline-block"><div class="form-field"><span>Break presets <small>Choose the available break options</small></span><div class="break-preset-toggles" id="settings-break-presets"></div><div class="custom-break-row"><input id="settings-custom-break" type="number" min="0" max="720" placeholder="Custom minutes"><button class="button button-secondary" type="button" id="settings-add-break">Add break</button></div></div><label class="form-field"><span>Default break</span><select id="profile-break" name="defaultBreakMins" class="select-control"></select></label></div>
+              <div class="settings-block"><span class="sub-label">TIME FORMAT</span><fieldset class="time-format-field"><legend class="sr-only">Time format</legend><label><input type="radio" name="profile-time-format" value="12"><span>12-hour <small>4:30 PM</small></span></label><label><input type="radio" name="profile-time-format" value="24"><span>24-hour <small>16:30</small></span></label></fieldset></div>
+              <div class="settings-block"><span class="sub-label">ACCENT COLOR</span><div class="accent-swatches" id="profile-accent-swatches"></div></div>
+              <div class="settings-footer"><p id="settings-storage-note">Changes are stored on this browser and will sync to your Supabase workspace when signed in.</p><button class="button button-primary" type="submit">Save changes <span>✓</span></button></div>
+            </form>
+          </section>
+        </main>
+      </div>
+
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        <button class="mobile-nav-link active" data-view-link="dashboard"><span class="nav-icon icon-home"></span><small>Home</small></button>
+        <button class="mobile-nav-link" data-view-link="history"><span class="nav-icon icon-history"></span><small>History</small></button>
+        <button class="mobile-nav-link" data-view-link="companies"><span class="nav-icon icon-company"></span><small>Companies</small></button>
+        <button class="mobile-nav-link" data-view-link="reports"><span class="nav-icon icon-report"></span><small>Reports</small></button>
+      </nav>
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    </div>
+
+    <dialog class="task-dialog" id="task-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
+      <form id="task-form">
+        <p class="eyebrow">A MOMENT WORTH KEEPING</p><h2>Log an accomplishment</h2><p class="dialog-subtitle">Capture what you worked on or learned today.</p>
+        <label class="form-field"><span>What did you accomplish?</span><textarea id="task-description" name="description" rows="4" maxlength="500" placeholder="Describe a task, a new skill, or a small win…" required></textarea></label>
+        <label class="form-field"><span>Category</span><select id="task-category" name="category" class="select-control"><option>Development</option><option>Documentation</option><option>Research</option><option>Meeting</option><option>Support</option><option>Admin</option><option>General</option></select></label>
+        <label class="form-field"><span>Photo <small>Optional · JPG, PNG, or WebP up to 10 MB</small></span><input id="task-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="photo-upload-note">Images are compressed in your browser and included with your saved accomplishment.</small></label>
+        <div class="task-photo-preview" id="task-photo-preview" hidden><img id="task-photo-preview-image" alt="Selected accomplishment photo preview"><button class="button button-text" type="button" id="remove-task-photo">Remove photo</button></div>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-task">Cancel</button><button class="button button-primary" type="submit">Save entry <span>✓</span></button></div>
+      </form>
+    </dialog>
+    <dialog class="task-dialog photo-dialog" id="photo-dialog"><form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close photo">×</button></form><img id="photo-dialog-image" alt="Accomplishment photo"></dialog>
+    <dialog class="task-dialog shift-dialog" id="shift-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
+      <form id="shift-form">
+        <p class="eyebrow">YOUR DTR, UP TO DATE</p><h2>Log a past shift</h2><p class="dialog-subtitle">Add a shift you forgot to record or one completed offline.</p>
+        <div class="form-grid"><label class="form-field"><span>Date</span><input id="past-shift-date" type="date" required></label><label class="form-field"><span>Work setup</span><select id="past-shift-mode" class="select-control"><option value="on-site">On-site</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select></label><label class="form-field"><span>Clock in</span><input id="past-shift-in" type="time" required></label><label class="form-field"><span>Clock out</span><input id="past-shift-out" type="time" required></label><label class="form-field"><span>Break</span><select id="past-shift-break" class="select-control"></select></label></div>
+        <label class="form-field"><span>Custom break minutes <small>Optional</small></span><input id="past-shift-custom-break" type="number" min="0" max="720" placeholder="Use a saved preset"></label>
+        <p class="form-error" id="shift-form-error" hidden></p>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-shift">Cancel</button><button class="button button-primary" type="submit">Save shift <span>✓</span></button></div>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

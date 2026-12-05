@@ -1,0 +1,132 @@
+export type ThemeMode = "system" | "light" | "dark";
+
+export interface Company {
+  id: string;
+  name: string;
+  sourceName: string;
+  area: string;
+  address: string;
+  term: string;
+  start: string;
+  end: string;
+  industry: string;
+  note: string;
+  notarized: boolean;
+}
+
+export interface UserProfile {
+  id: number;
+  fullName: string;
+  studentId: string;
+  schoolName: string;
+  course: string;
+  companyName: string;
+  companyDirectoryId: string | null;
+  department: string;
+  roleTitle: string;
+  supervisorName: string;
+  supervisorContact: string;
+  workMode: string;
+  targetHours: number;
+  defaultBreakMins: number;
+  workDays: number[];
+  shiftStart: string;
+  shiftEnd: string;
+  targetStartDate: string | null;
+  accentColor: number;
+  themeMode: ThemeMode;
+  use24HourFormat: boolean;
+  breakPresets: number[];
+  bookmarkedCompanyIds: string[];
+  updatedAt: string | null;
+}
+
+export interface ShiftLog {
+  date: string;
+  timeIn: string;
+  timeOut: string | null;
+  breakMins: number;
+  netMinutes: number;
+  status: "active" | "completed";
+  workMode: string;
+  breakWindowStart?: string | null;
+  breakWindowEnd?: string | null;
+  syncId: string;
+  updatedAt: string;
+}
+
+export interface TaskEntry {
+  description: string;
+  categoryTag: string;
+  photoPath: null;
+  photoDataUrl?: string | null;
+  createdAt: string;
+  syncId: string;
+  shiftSyncId: string | null;
+  updatedAt: string;
+}
+
+export interface SyncTombstone {
+  entityType: "shift" | "task";
+  syncId: string;
+  updatedAt: string;
+}
+
+export interface WorkspacePayload {
+  profile: UserProfile;
+  shifts: ShiftLog[];
+  tasks: TaskEntry[];
+  tombstones: SyncTombstone[];
+  syncedAt?: string;
+}
+
+export interface AuthIdentity {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export type SyncStatus = "local" | "syncing" | "synced" | "error";
+
+export const DEFAULT_ACCENT = 0xff087f73;
+
+export const ACCENTS = [
+  { name: "Emerald", value: 0xff087f73, css: "#087f73" },
+  { name: "Cobalt", value: 0xff2457c5, css: "#2457c5" },
+  { name: "Amber", value: 0xffe18a17, css: "#e18a17" },
+  { name: "Violet", value: 0xff7446b8, css: "#7446b8" },
+  { name: "Rose", value: 0xffce4568, css: "#ce4568" },
+  { name: "Cerulean", value: 0xff277aab, css: "#277aab" },
+] as const;
+
+export const DEFAULT_BREAK_PRESETS = [0, 15, 30, 45, 60, 90];
+export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export function defaultProfile(): UserProfile {
+  return {
+    id: 1,
+    fullName: "",
+    studentId: "",
+    schoolName: "",
+    course: "",
+    companyName: "",
+    companyDirectoryId: null,
+    department: "",
+    roleTitle: "",
+    supervisorName: "",
+    supervisorContact: "",
+    workMode: "on-site",
+    targetHours: 486,
+    defaultBreakMins: 60,
+    workDays: [1, 2, 3, 4, 5],
+    shiftStart: "09:00",
+    shiftEnd: "17:00",
+    targetStartDate: null,
+    accentColor: DEFAULT_ACCENT,
+    themeMode: "system",
+    use24HourFormat: false,
+    breakPresets: [...DEFAULT_BREAK_PRESETS],
+    bookmarkedCompanyIds: [],
+    updatedAt: null,
+  };
+}
