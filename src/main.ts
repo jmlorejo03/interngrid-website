@@ -39,6 +39,7 @@ import {
   synchronizeLocalAccountWorkspace,
   synchronizeWorkspace,
 } from "./sync";
+import { formatAuthError } from "./errors";
 
 const companies = window.INTERNGRID_COMPANIES;
 const LOCAL_ACCOUNT_SESSION_KEY = "interngrid.local-account-session.v1";
@@ -325,9 +326,9 @@ function showAuthMessage(message: string, isError: boolean): void {
 }
 
 function authErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = formatAuthError(error);
   if (/username[_ ]?(taken|already|exists)|already registered|duplicate/i.test(message)) return "That username is already taken. Choose another one or sign in.";
-  if (/invalid credentials|invalid login credentials/i.test(message)) return "Invalid username or password.";
+  if (/invalid[_ ]credentials|invalid login credentials/i.test(message)) return "Invalid username or password.";
   if (/invalid_username/i.test(message)) return "Enter a valid username.";
   if (/invalid_password/i.test(message)) return "Choose a password with at least 8 characters.";
   if (/local_session_expired/i.test(message)) return "Your session expired. Sign in again to continue.";

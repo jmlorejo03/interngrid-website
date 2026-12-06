@@ -25,21 +25,84 @@ create table if not exists public.intern_local_account_sessions (
 create index if not exists intern_local_account_sessions_account_id_idx
   on public.intern_local_account_sessions (account_id);
 
-create table if not exists public.intern_local_workspaces (
-  account_id uuid primary key references public.intern_local_accounts (id) on delete cascade,
-  payload jsonb not null default '{}'::jsonb,
-  updated_at timestamptz not null default now(),
-  constraint intern_local_workspaces_payload_object
-    check (jsonb_typeof(payload) = 'object')
-);
+alter table public.intern_workspaces
+  add column if not exists workspace_id uuid,
+  add column if not exists local_account_id uuid;
+
+update public.intern_workspaces
+set workspace_id = gen_random_uuid()
+where workspace_id is null;
+
+alter table public.intern_workspaces
+  alter column workspace_id set default gen_random_uuid(),
+  alter column workspace_id set not null,
+  drop constraint if exists intern_workspaces_pkey,
+  alter column user_id drop not null,
+  add constraint intern_workspaces_pkey primary key (workspace_id);
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.intern_workspaces'::regclass
+      and conname = 'intern_workspaces_user_id_key'
+  ) then
+    alter table public.intern_workspaces
+      add constraint intern_workspaces_user_id_key unique (user_id);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.intern_workspaces'::regclass
+      and conname = 'intern_workspaces_local_account_id_key'
+  ) then
+    alter table public.intern_workspaces
+      add constraint intern_workspaces_local_account_id_key unique (local_account_id);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.intern_workspaces'::regclass
+      and conname = 'intern_workspaces_local_account_id_fkey'
+  ) then
+    alter table public.intern_workspaces
+      add constraint intern_workspaces_local_account_id_fkey
+      foreign key (local_account_id)
+      references public.intern_local_accounts (id)
+      on delete cascade;
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.intern_workspaces'::regclass
+      and conname = 'intern_workspaces_exactly_one_owner'
+  ) then
+    alter table public.intern_workspaces
+      add constraint intern_workspaces_exactly_one_owner
+      check ((user_id is not null) <> (local_account_id is not null));
+  end if;
+end;
+$$;
+
+do $$
+begin
+  if to_regclass('public.intern_local_workspaces') is not null then
+    execute $migration$
+      insert into public.intern_workspaces (local_account_id, payload, updated_at)
+      select account_id, payload, updated_at
+      from public.intern_local_workspaces
+      on conflict (local_account_id) do update
+      set payload = excluded.payload,
+          updated_at = excluded.updated_at
+      where excluded.updated_at > intern_workspaces.updated_at
+    $migration$;
+  end if;
+end;
+$$;
 
 alter table public.intern_local_accounts enable row level security;
 alter table public.intern_local_account_sessions enable row level security;
-alter table public.intern_local_workspaces enable row level security;
+alter table public.intern_workspaces enable row level security;
 
 revoke all on public.intern_local_accounts from public, anon, authenticated;
 revoke all on public.intern_local_account_sessions from public, anon, authenticated;
-revoke all on public.intern_local_workspaces from public, anon, authenticated;
 
 create or replace function public._issue_local_account_session(p_account_id uuid)
 returns text
@@ -105,7 +168,7 @@ begin
     raise exception using errcode = '23505', message = 'username_taken';
   end;
 
-  insert into public.intern_local_workspaces (account_id, payload)
+  insert into public.intern_workspaces (local_account_id, payload)
   values (v_account.id, '{}'::jsonb);
 
   v_token := public._issue_local_account_session(v_account.id);
@@ -186,8 +249,8 @@ begin
   end if;
 
   select payload into v_payload
-  from public.intern_local_workspaces
-  where account_id = v_account_id;
+  from public.intern_workspaces
+  where local_account_id = v_account_id;
   return coalesce(v_payload, '{}'::jsonb);
 end;
 $$;
@@ -209,9 +272,9 @@ begin
     raise exception using errcode = '22023', message = 'workspace_payload_must_be_object';
   end if;
 
-  insert into public.intern_local_workspaces (account_id, payload, updated_at)
+  insert into public.intern_workspaces (local_account_id, payload, updated_at)
   values (v_account_id, p_payload, v_updated_at)
-  on conflict (account_id) do update
+  on conflict (local_account_id) do update
   set payload = excluded.payload, updated_at = excluded.updated_at;
   return v_updated_at;
 end;
