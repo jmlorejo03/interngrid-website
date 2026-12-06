@@ -45,7 +45,6 @@
 .landing-actions .button { min-height: 47px; padding: 0 20px; font-size: 12px; }
 .google-button { min-width: 205px; box-shadow: 0 7px 17px color-mix(in srgb, var(--green) 18%, transparent); }
 .google-g { display: grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; background: white; color: #4285f4; font: 800 12px Arial, sans-serif; }
-.guest-button { min-width: 135px; background: transparent; }
 .landing-privacy { max-width: 380px; margin: 13px 0 0; color: #9ba59e; font-size: 9px; line-height: 1.7; }
 .landing-art { position: relative; display: grid; min-height: 390px; place-items: center; }
 .landing-orbit { position: absolute; width: min(390px, 85%); aspect-ratio: 1; border: 1px solid rgb(12 119 105 / 11%); border-radius: 50%; }
@@ -118,6 +117,18 @@
 .landing-cta-actions { display: flex; flex: 0 0 auto; gap: 8px; }
 .landing-cta-actions .button { min-height: 42px; padding: 0 14px; font-size: 10px; }
 .auth-pending { cursor: progress !important; opacity: .7; }
+.auth-dialog { width: min(100% - 32px, 460px); max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.auth-form { display: grid; gap: 12px; margin-top: 18px; }
+.auth-form [hidden] { display: none !important; }
+.password-input { position: relative; display: flex; align-items: center; }
+.password-input input { padding-right: 58px; }
+.password-visibility { position: absolute; right: 8px; padding: 5px 7px; border: 0; background: transparent; color: var(--green); cursor: pointer; font-size: 9px; font-weight: 700; }
+.auth-mode-toggle { width: 100%; margin-top: 8px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 10px 0; color: #99a39d; font-size: 9px; }
+.auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
+.auth-success { margin: 0; color: var(--green-dark); font-size: 10px; line-height: 1.6; }
+.auth-success[hidden] { display: none; }
+.auth-dialog .dialog-actions { margin-top: 6px; }
 .avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 
 .task-photo-preview { display: flex; align-items: center; gap: 10px; margin-top: 8px; }

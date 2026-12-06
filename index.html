@@ -25,9 +25,10 @@
           <p class="landing-lead">A calmer way to track your training, celebrate what you learn, and stay on course—one workday at a time.</p>
           <div class="landing-actions">
             <button class="button button-primary google-button" id="google-sign-in" data-google-sign-in><span class="google-g" aria-hidden="true">G</span><span data-google-label>Continue with Google</span></button>
-            <button class="button button-secondary guest-button" id="start-as-guest" data-start-guest>Start as guest <span>↗</span></button>
+            <button class="button button-secondary" type="button" data-open-auth="signup">Create account</button>
+            <button class="button button-text" type="button" data-open-auth="signin">Sign in</button>
           </div>
-          <p class="landing-privacy">Your workspace is private. Start locally, then connect a Google account any time to sync it.</p>
+          <p class="landing-privacy">Your private workspace is saved to your Supabase account and available whenever you sign in.</p>
         </div>
         <div class="landing-art" aria-label="Preview of OJT progress">
           <div class="landing-orbit orbit-one"></div><div class="landing-orbit orbit-two"></div>
@@ -47,7 +48,7 @@
         <div class="landing-section-heading"><p class="eyebrow">A CLEAR PATH THROUGH OJT</p><h2>One thoughtful step at a time.</h2><p>Set up your rhythm, find the right partner, and keep a record you can stand behind.</p></div>
         <div class="workflow-grid">
           <article class="workflow-card workflow-card-large"><span class="workflow-number">01</span><span class="workflow-icon">◷</span><h3>Set your target & schedule</h3><p>Choose your required hours, workdays, breaks, and preferred 12h or 24h time display.</p><div class="workflow-chips"><span>300–600+ hours</span><span>Custom breaks</span><span>Live projection</span></div></article>
-          <article class="workflow-card"><span class="workflow-number">02</span><span class="workflow-icon">⌂</span><h3>Explore 64+ MOA partners</h3><p>Browse locations and listed terms, add a placement, or choose later.</p><button class="workflow-link" type="button" data-start-guest>Browse at setup ↗</button></article>
+          <article class="workflow-card"><span class="workflow-number">02</span><span class="workflow-icon">⌂</span><h3>Explore 64+ MOA partners</h3><p>Browse locations and listed terms, add a placement, or choose later.</p><button class="workflow-link" type="button" data-open-auth="signup">Create your account to begin ↗</button></article>
           <article class="workflow-card"><span class="workflow-number">03</span><span class="workflow-icon">▤</span><h3>Export coordinator-ready DTRs</h3><p>Print or save a PDF with your shifts, accomplishments, and intern/supervisor signature lines—or export CSV.</p><span class="workflow-caption">Print · PDF · CSV</span></article>
         </div>
       </section>
@@ -57,12 +58,12 @@
           <article class="landing-feature-card"><span>↗</span><div><h3>Every shift, accounted for</h3><p>Live clock-in/out plus manual past-shift logging when life gets busy.</p></div></article>
           <article class="landing-feature-card"><span>✳</span><div><h3>Keep the little wins</h3><p>Daily accomplishment notes—and optional photo memories from your workday.</p></div></article>
           <article class="landing-feature-card"><span>◐</span><div><h3>A space that feels like yours</h3><p>Light, dark, or system theme with six expressive accent colors.</p></div></article>
-          <article class="landing-feature-card"><span>⌑</span><div><h3>Private by default</h3><p>Start on this browser. Connect Google when you’re ready to sync your workspace.</p></div></article>
+          <article class="landing-feature-card"><span>⌑</span><div><h3>Private by default</h3><p>Your workspace is stored in your private cloud account and follows you across devices.</p></div></article>
         </div>
       </section>
       <section class="landing-cta" id="landing-actions">
-        <div><p class="eyebrow">YOUR NEXT STEP STARTS HERE</p><h2>Make your hours count.</h2><p>Your workspace stays yours—saved on this browser, with Google sync when you choose.</p></div>
-        <div class="landing-cta-actions"><button class="button button-primary google-button" data-google-sign-in><span class="google-g" aria-hidden="true">G</span><span data-google-label>Continue with Google</span></button><button class="button button-secondary guest-button" data-start-guest>Start as guest <span>↗</span></button></div>
+        <div><p class="eyebrow">YOUR NEXT STEP STARTS HERE</p><h2>Make your hours count.</h2><p>Create an account to save your workspace securely and continue on any device.</p></div>
+        <div class="landing-cta-actions"><button class="button button-primary google-button" data-google-sign-in><span class="google-g" aria-hidden="true">G</span><span data-google-label>Continue with Google</span></button><button class="button button-secondary" type="button" data-open-auth="signup">Create account</button><button class="button button-text" type="button" data-open-auth="signin">Sign in</button></div>
       </section>
       <p class="landing-config-note" id="supabase-config-note" role="status"></p>
     </section>
@@ -128,7 +129,7 @@
           </div>
           <button class="profile-shortcut" data-view-link="settings">
             <span class="avatar" id="sidebar-avatar">IG</span>
-            <span class="profile-shortcut-copy"><strong id="sidebar-name">Guest workspace</strong><small id="sidebar-account-status">Guest mode · Saved on this browser</small></span>
+            <span class="profile-shortcut-copy"><strong id="sidebar-name">InternGrid account</strong><small id="sidebar-account-status">Cloud workspace</small></span>
             <span class="shortcut-arrow">↗</span>
           </button>
         </div>
@@ -149,8 +150,8 @@
             </section>
           </div>
           <details class="account-menu" id="account-menu">
-            <summary class="top-profile" aria-label="Account and sync status"><span class="avatar avatar-small" id="top-avatar">IG</span><span class="account-menu-copy"><strong id="top-name">Guest workspace</strong><small id="top-account-status">Guest mode · Saved on this browser</small></span><span class="chevron">⌄</span></summary>
-            <div class="account-menu-popover"><strong id="account-menu-name">Guest workspace</strong><span id="account-menu-email">Guest mode</span><div class="sync-status" id="sync-status"><i></i><span>Saved on this browser</span></div><button class="button button-secondary" id="account-auth-action">Connect Google</button><button class="button button-text" id="sign-out-action" hidden>Sign out</button></div>
+            <summary class="top-profile" aria-label="Account and cloud sync status"><span class="avatar avatar-small" id="top-avatar">IG</span><span class="account-menu-copy"><strong id="top-name">InternGrid account</strong><small id="top-account-status">Cloud workspace</small></span><span class="chevron">⌄</span></summary>
+            <div class="account-menu-popover"><strong id="account-menu-name">InternGrid account</strong><span id="account-menu-email"></span><div class="sync-status" id="sync-status"><i></i><span>Cloud workspace</span></div><button class="button button-secondary" id="account-auth-action">Sign in</button><button class="button button-text" id="sign-out-action" hidden>Sign out</button></div>
           </details>
         </header>
 
@@ -330,7 +331,7 @@
               </article>
               <article class="panel report-preview">
                 <div class="preview-head"><div><p class="eyebrow">REPORT PREVIEW</p><h2>Daily Time Record</h2></div><span class="soft-badge">DTR</span></div>
-                <div class="preview-profile"><span class="avatar" id="report-avatar">IG</span><div><strong id="report-name">Guest workspace</strong><small id="report-company">OJT placement not set</small></div></div>
+                <div class="preview-profile"><span class="avatar" id="report-avatar">IG</span><div><strong id="report-name">Intern</strong><small id="report-company">OJT placement not set</small></div></div>
                 <p class="report-profile-meta" id="report-profile-meta"></p>
                 <div class="table-wrap"><table><thead><tr><th>Date</th><th>Clock in</th><th>Clock out</th><th>Break</th><th>Hours</th></tr></thead><tbody id="report-rows"></tbody></table></div>
                 <div class="report-accomplishments"><h3>Daily accomplishment log</h3><div id="report-tasks"></div></div>
@@ -367,6 +368,7 @@
                     </div>
                   </div>
                   <div class="settings-form-grid">
+                    <label class="form-field"><span>Username</span><input id="profile-username" type="text" readonly aria-label="Account username"></label>
                     <label class="form-field"><span>Full / display name</span><input id="profile-name" name="fullName" type="text" placeholder="Enter your full name" autocomplete="name" required></label>
                     <label class="form-field"><span>Student ID <small>Optional</small></span><input id="profile-student-id" name="studentId" type="text" placeholder="Your student number"></label>
                     <label class="form-field"><span>School / university</span><input id="profile-school" name="schoolName" type="text" placeholder="Your school"></label>
@@ -412,15 +414,15 @@
               </div>
               <div class="settings-tab-panel" id="settings-panel-account" role="tabpanel" aria-labelledby="settings-tab-account" data-settings-panel="account" hidden>
                 <section class="settings-section settings-account-section">
-                  <div class="settings-section-head"><span class="settings-icon">◎</span><div><h2>Account & Data</h2><p>Review sync status and manage this Workplace's saved data.</p></div></div>
+                  <div class="settings-section-head"><span class="settings-icon">◎</span><div><h2>Account & Data</h2><p>Review your sign-in details, cloud sync, and saved data.</p></div></div>
                   <div class="settings-account-card">
-                    <div class="settings-account-copy"><strong id="settings-account-name">Guest mode</strong><span id="settings-sync-state" class="sync-status"><i></i><span>Saved on this browser</span></span></div>
-                    <div class="settings-account-actions"><button class="button button-secondary" id="settings-account-action" type="button">Connect Google</button><button class="button button-text" id="settings-sign-out" type="button" hidden>Sign out</button></div>
+                    <div class="settings-account-copy"><strong id="settings-account-name">Not signed in</strong><span id="settings-account-username">Username not set</span><span id="settings-account-email-label"></span><span id="settings-sync-state" class="sync-status"><i></i><span>Cloud workspace</span></span></div>
+                    <div class="settings-account-actions"><button class="button button-secondary" id="settings-account-action" type="button">Sign in</button><button class="button button-text" id="settings-sign-out" type="button" hidden>Sign out</button></div>
                   </div>
-                  <div class="settings-reset-row"><div><strong>Reset Workplace data</strong><p>Remove your profile, placement, shifts, accomplishments, and appearance settings from this browser and Google sync.</p></div><button class="button button-danger" id="reset-workspace" type="button">Reset data</button></div>
+                  <div class="settings-reset-row"><div><strong>Reset Workplace data</strong><p>Remove your profile, placement, shifts, accomplishments, and appearance settings from this browser and your cloud workspace.</p></div><button class="button button-danger" id="reset-workspace" type="button">Reset data</button></div>
                 </section>
               </div>
-              <div class="settings-footer"><p id="settings-storage-note">Changes are stored on this browser and will sync to your Supabase workspace when signed in.</p><button class="button button-primary" type="submit">Save changes <span>✓</span></button></div>
+              <div class="settings-footer"><p id="settings-storage-note">Sign in to access your private cloud workspace.</p><button class="button button-primary" type="submit">Save changes <span>✓</span></button></div>
             </form>
           </section>
         </main>
@@ -448,10 +450,27 @@
       </form>
     </dialog>
     <dialog class="task-dialog photo-dialog" id="photo-dialog"><form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close photo">×</button></form><img id="photo-dialog-image" alt="Accomplishment photo"></dialog>
+    <dialog class="task-dialog auth-dialog" id="auth-dialog" aria-labelledby="auth-dialog-title">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close account form">×</button></form>
+      <p class="eyebrow">YOUR INTERNGRID ACCOUNT</p><h2 id="auth-dialog-title">Create your account</h2><p class="dialog-subtitle" id="auth-dialog-subtitle">Your OJT workspace will be saved securely to your account.</p>
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="form-field" id="auth-username-field"><span>Username</span><input id="auth-username" type="text" autocomplete="username" minlength="3" maxlength="24" placeholder="e.g. alex.rivera" required></label>
+        <label class="form-field"><span>Email</span><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label class="form-field"><span>Password</span><span class="password-input"><input id="auth-password" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="password-visibility" data-toggle-password="#auth-password" aria-label="Show password">Show</button></span></label>
+        <label class="form-field" id="auth-confirm-password-field"><span>Confirm password</span><span class="password-input"><input id="auth-confirm-password" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="password-visibility" data-toggle-password="#auth-confirm-password" aria-label="Show password">Show</button></span></label>
+        <p class="form-error" id="auth-error" role="alert" hidden></p>
+        <p class="auth-success" id="auth-success" role="status" hidden></p>
+        <button class="button button-primary button-full" id="auth-submit" type="submit">Create account</button>
+      </form>
+      <button class="button button-text auth-mode-toggle" id="auth-mode-toggle" type="button">Already have an account? Sign in</button>
+      <div class="auth-divider"><span>or</span></div>
+      <button class="button button-secondary button-full" id="auth-google-sign-in" type="button"><span class="google-g" aria-hidden="true">G</span> Continue with Google</button>
+      <div class="dialog-actions"><button class="button button-text" type="button" id="auth-cancel">Cancel</button></div>
+    </dialog>
     <dialog class="task-dialog signout-dialog" id="signout-dialog" aria-labelledby="signout-title" aria-describedby="signout-description">
       <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close sign-out confirmation">×</button></form>
       <p class="eyebrow">ACCOUNT</p><h2 id="signout-title">Sign out?</h2>
-      <p class="dialog-subtitle" id="signout-description">Your synced workspace stays in your Google account. This browser’s cached profile and session will be cleared.</p>
+      <p class="dialog-subtitle" id="signout-description">Your cloud workspace stays in your account. This browser’s cached profile and session will be cleared.</p>
       <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-sign-out">No, cancel</button><button class="button button-primary" type="button" id="confirm-sign-out">Yes, sign out</button></div>
     </dialog>
     <dialog class="task-dialog clock-confirm-dialog" id="clock-confirm-dialog" aria-labelledby="clock-confirm-title" aria-describedby="clock-confirm-description">

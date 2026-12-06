@@ -34,6 +34,7 @@ export interface CompanyListing extends Company {
 
 export interface UserProfile {
   id: number;
+  username: string;
   fullName: string;
   avatarDataUrl: string | null;
   studentId: string;
@@ -119,7 +120,7 @@ export interface AuthIdentity {
   name: string;
 }
 
-export type SyncStatus = "local" | "syncing" | "synced" | "error";
+export type SyncStatus = "syncing" | "synced" | "error";
 
 export const DEFAULT_ACCENT = 0xff087f73;
 
@@ -138,6 +139,7 @@ export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export function defaultProfile(): UserProfile {
   return {
     id: 1,
+    username: "",
     fullName: "",
     avatarDataUrl: null,
     studentId: "",

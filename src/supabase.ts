@@ -14,7 +14,7 @@ const urlIsValid = (() => {
 const publicKeyIsPlaceholder = /replace|your[-_ ]|placeholder/i.test(publicKey);
 
 export const supabaseConfigError = !projectUrl || !publicKey || publicKeyIsPlaceholder
-  ? "Google sign-in and cloud sync need VITE_SUPABASE_URL and a real public VITE_SUPABASE_ANON_KEY in website/.env.local."
+  ? "Sign-in and cloud sync need VITE_SUPABASE_URL and a real public VITE_SUPABASE_ANON_KEY in website/.env.local."
   : !urlIsValid
     ? "VITE_SUPABASE_URL must be a valid http:// or https:// Supabase project URL."
     : null;
@@ -42,6 +42,27 @@ export async function signInWithGoogle(): Promise<void> {
       queryParams: { prompt: "select_account" },
     },
   });
+  if (error) throw error;
+}
+
+export async function signUpWithEmail(email: string, password: string, username: string): Promise<boolean> {
+  if (!supabase) {
+    throw new Error(supabaseConfigError ?? "Supabase is not configured.");
+  }
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { username } },
+  });
+  if (error) throw error;
+  return data.session !== null;
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<void> {
+  if (!supabase) {
+    throw new Error(supabaseConfigError ?? "Supabase is not configured.");
+  }
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
 }
 

@@ -17,16 +17,14 @@ import {
   clearLocalWorkspace,
   createEmptyWorkspace,
   isWorkspaceConfigured,
-  loadLocalWorkspace,
   newSyncId,
   OJT_MILESTONE_PERCENTAGES,
   saveLocalWorkspace,
 } from "./workspace";
-import { signInWithGoogle, signOut, supabase, supabaseConfigError } from "./supabase";
+import { signInWithEmail, signInWithGoogle, signOut, signUpWithEmail, supabase, supabaseConfigError } from "./supabase";
 import { recordDeletion, replaceSyncedWorkspace, synchronizeWorkspace } from "./sync";
 
 const companies = window.INTERNGRID_COMPANIES;
-const ACTIVE_SESSION_STORAGE_KEY = "interngrid.active-session.v1";
 const MAX_SOURCE_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_COMPRESSED_PHOTO_BYTES = 900 * 1024;
 const MAX_COMPRESSED_AVATAR_BYTES = 256 * 1024;
@@ -51,7 +49,6 @@ const $$ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentN
 
 let workspace: WorkspacePayload;
 let identity: User | null = null;
-let activeSessionMode: "guest" | "google" | null = null;
 let currentView = "dashboard";
 let setupStep: "profile" | "company" = "profile";
 type SettingsTab = "profile" | "ojt" | "appearance" | "account";
@@ -64,13 +61,15 @@ let selectedDirectoryCompany = "";
 let historyDateFilter: string | null = null;
 let editingShiftId: string | null = null;
 let editingTaskId: string | null = null;
-let syncStatus: SyncStatus = "local";
+let syncStatus: SyncStatus = "error";
 let syncTimer: number | undefined;
 let toastTimer: number | undefined;
 let syncInFlight: Promise<void> | null = null;
 let authPending = false;
+let authMode: "signup" | "signin" = "signup";
 let lastHandledAuthUserId: string | null | undefined;
 let authSessionWork: Promise<void> | null = null;
+let workspaceReady = false;
 let landingTargetHours = 486;
 let landingUses24Hour = false;
 let pendingTaskPhoto: string | null = null;
@@ -85,6 +84,7 @@ const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>
 }[char] ?? char));
 
 const initials = (name: string): string => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "I";
+const normalizedUsername = (value: string): string => value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 24);
 const avatarMarkup = (name: string): string => {
   const googlePicture = String(identity?.user_metadata.avatar_url ?? identity?.user_metadata.picture ?? "");
   const picture = workspace.profile.avatarDataUrl || (/^https:\/\//i.test(googlePicture) ? googlePicture : "");
@@ -208,27 +208,6 @@ function showPlacementConfirmation(companyName: string): void {
   toastTimer = window.setTimeout(() => toast.classList.remove("visible", "placement-confirmation"), 4600);
 }
 
-function loadActiveSessionMode(): void {
-  const saved = localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
-  if (!saved) return;
-  const parsed: unknown = JSON.parse(saved);
-  if (typeof parsed !== "object" || parsed === null || !("mode" in parsed)) {
-    throw new Error("Saved session state has an invalid format.");
-  }
-  const mode = (parsed as { mode?: unknown }).mode;
-  if (mode === "guest" || mode === "google") activeSessionMode = mode;
-}
-
-function saveActiveSessionMode(mode: "guest" | "google" | null, userId?: string): void {
-  activeSessionMode = mode;
-  try {
-    if (mode === null) localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-    else localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify({ mode, ...(userId ? { userId } : {}) }));
-  } catch (error) {
-    showToast(`Could not save your session mode in browser storage: ${String(error)}`, true);
-  }
-}
-
 function setAuthPending(pending: boolean): void {
   authPending = pending;
   $$<HTMLButtonElement>("[data-google-sign-in]").forEach((button) => {
@@ -241,7 +220,109 @@ function setAuthPending(pending: boolean): void {
   const accountAction = $("#account-auth-action");
   accountAction.disabled = pending;
   accountAction.classList.toggle("auth-pending", pending);
+  const submit = $("#auth-submit") as HTMLButtonElement;
+  submit.disabled = pending;
+  submit.classList.toggle("auth-pending", pending);
+  submit.textContent = pending ? "Please wait…" : authMode === "signup" ? "Create account" : "Sign in";
   renderAccount();
+}
+
+function setAuthMode(mode: "signup" | "signin"): void {
+  authMode = mode;
+  $("#auth-dialog-title").textContent = mode === "signup" ? "Create your account" : "Welcome back";
+  $("#auth-dialog-subtitle").textContent = mode === "signup"
+    ? "Your OJT workspace will be saved securely to your account."
+    : "Sign in to continue to your InternGrid workspace.";
+  $("#auth-username-field").hidden = mode !== "signup";
+  $("#auth-confirm-password-field").hidden = mode !== "signup";
+  $("#auth-submit").textContent = mode === "signup" ? "Create account" : "Sign in";
+  $("#auth-mode-toggle").textContent = mode === "signup" ? "Already have an account? Sign in" : "New to InternGrid? Create account";
+  $("#auth-error").textContent = "";
+  $("#auth-error").hidden = true;
+  $("#auth-success").textContent = "";
+  $("#auth-success").hidden = true;
+  $("#auth-form").reset();
+  $("#auth-password").setAttribute("autocomplete", mode === "signup" ? "new-password" : "current-password");
+  $$<HTMLInputElement>(".password-input input").forEach((input) => { input.type = "password"; });
+  $$<HTMLButtonElement>(".password-visibility").forEach((button) => {
+    button.textContent = "Show";
+    button.setAttribute("aria-label", "Show password");
+  });
+}
+
+function openAuthDialog(mode: "signup" | "signin"): void {
+  setAuthMode(mode);
+  $("#auth-dialog").showModal();
+}
+
+function showAuthMessage(message: string, isError: boolean): void {
+  const error = $("#auth-error");
+  const success = $("#auth-success");
+  error.textContent = isError ? message : "";
+  error.hidden = !isError;
+  success.textContent = isError ? "" : message;
+  success.hidden = isError;
+}
+
+function authErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/username.*(already|taken|exists)/i.test(message)) return "That username is already taken. Choose another one.";
+  if (/already registered|already exists|user exists|duplicate/i.test(message)) {
+    return "An account with this email already exists. Sign in instead or use another email.";
+  }
+  if (/invalid login credentials/i.test(message)) return "That email and password combination wasn’t recognized.";
+  if (/password.*(weak|short)|should be at least/i.test(message)) return "Choose a password with at least 8 characters.";
+  if (/email.*(invalid|valid)/i.test(message)) return "Enter a valid email address.";
+  return message;
+}
+
+async function submitAuth(event: SubmitEvent): Promise<void> {
+  event.preventDefault();
+  if (authPending) return;
+  const username = $("#auth-username").value.trim();
+  const email = $("#auth-email").value.trim().toLowerCase();
+  const password = $("#auth-password").value;
+  const confirmPassword = $("#auth-confirm-password").value;
+  if (authMode === "signup") {
+    if (!/^[a-zA-Z0-9._-]{3,24}$/.test(username)) {
+      showAuthMessage("Username must be 3–24 characters and use only letters, numbers, dots, underscores, or hyphens.", true);
+      $("#auth-username").focus();
+      return;
+    }
+    if (password.length < 8) {
+      showAuthMessage("Choose a password with at least 8 characters.", true);
+      $("#auth-password").focus();
+      return;
+    }
+    if (password !== confirmPassword) {
+      showAuthMessage("Your passwords don’t match yet.", true);
+      $("#auth-confirm-password").focus();
+      return;
+    }
+  }
+  if (!email || !password) {
+    showAuthMessage("Enter your email and password to continue.", true);
+    return;
+  }
+  setAuthPending(true);
+  showAuthMessage("", false);
+  try {
+    if (authMode === "signup") {
+      const hasSession = await signUpWithEmail(email, password, username.toLowerCase());
+      if (!hasSession) {
+        showAuthMessage("Your account is almost ready. Check your email to confirm your address, then sign in to continue setup.", false);
+      } else {
+        $("#auth-dialog").close();
+      }
+    } else {
+      await signInWithEmail(email, password);
+      $("#auth-dialog").close();
+    }
+  } catch (error) {
+    showAuthMessage(authErrorMessage(error), true);
+  } finally {
+    setAuthPending(false);
+  }
 }
 
 function setScreen(screen: "landing" | "setup" | "workspace"): void {
@@ -271,7 +352,8 @@ function setSyncStatus(status: SyncStatus): void {
 function scheduleSync(): void {
   persistWorkspace();
   if (!identity || !supabase) {
-    setSyncStatus("local");
+    setSyncStatus("error");
+    showToast("Sign in to save changes to your cloud workspace.", true);
     return;
   }
   window.clearTimeout(syncTimer);
@@ -361,36 +443,41 @@ function saveBreakPreferences(): void {
 function renderAccount(): void {
   const signedIn = identity !== null;
   const googleName = String(identity?.user_metadata.full_name ?? identity?.user_metadata.name ?? "").trim();
+  const username = String(identity?.user_metadata.username ?? workspace.profile.username ?? "").trim();
   const name = signedIn
-    ? workspace.profile.fullName.trim() || googleName || identity?.email || "Google account"
-    : "Guest workspace";
-  const email = identity?.email ?? "Guest mode";
+    ? workspace.profile.fullName.trim() || username || googleName || identity?.email || "Account"
+    : "Sign in to continue";
+  const email = identity?.email ?? "";
   const accountStatus = syncStatus === "syncing"
-    ? "Syncing to Google…"
+    ? "Syncing to your cloud workspace…"
     : syncStatus === "synced"
-      ? "Synced with Google"
+      ? "Cloud workspace synced"
       : syncStatus === "error"
         ? "Sync needs attention"
-        : "Saved on this browser";
+        : "Not signed in";
   $("#sidebar-name").textContent = String(name);
   $("#top-name").textContent = String(name);
   const avatar = avatarMarkup(String(name));
   $("#sidebar-avatar").innerHTML = avatar;
   $("#top-avatar").innerHTML = avatar;
-  $("#sidebar-account-status").textContent = `${signedIn ? email : "Guest mode"} · ${accountStatus}`;
+  $("#sidebar-account-status").textContent = signedIn ? (email || username) : accountStatus;
   $("#top-account-status").textContent = accountStatus;
   $("#account-menu-name").textContent = String(name);
-  $("#account-menu-email").textContent = email;
+  $("#account-menu-email").textContent = signedIn ? (email || username) : "Your account";
   $("#sync-status").className = `sync-status ${syncStatus}`;
   $("#sync-status").innerHTML = `<i></i><span>${escapeHtml(accountStatus)}</span>`;
-  $("#account-auth-action").textContent = authPending ? "Connecting…" : signedIn ? "Switch account" : activeSessionMode === "guest" ? "Connect Google" : "Continue with Google";
+  $("#account-auth-action").textContent = authPending ? "Connecting…" : "Sign in";
   $("#account-auth-action").disabled = authPending;
+  $("#account-auth-action").hidden = signedIn;
   $("#sign-out-action").hidden = !signedIn;
-  $("#settings-account-name").textContent = signedIn ? String(name) : "Guest workspace";
+  $("#settings-account-name").textContent = signedIn ? String(name) : "Not signed in";
+  $("#settings-account-username").textContent = username ? `@${username}` : "Username not set";
+  $("#settings-account-email-label").textContent = email;
   $("#settings-sync-state").className = `sync-status ${syncStatus}`;
   $("#settings-sync-state").innerHTML = `<i></i><span>${escapeHtml(accountStatus)}</span>`;
-  $("#settings-account-action").textContent = signedIn ? "Google connected" : authPending ? "Connecting…" : "Connect Google";
-  $("#settings-account-action").disabled = signedIn || authPending;
+  $("#settings-account-action").textContent = authPending ? "Please wait…" : "Sign in";
+  $("#settings-account-action").disabled = authPending;
+  $("#settings-account-action").hidden = signedIn;
   $("#settings-sign-out").hidden = !signedIn;
   renderNotificationCenter();
 }
@@ -860,6 +947,7 @@ function renderSetupCompanies(): void {
 
 function renderSettings(): void {
   const profile = workspace.profile;
+  $("#profile-username").value = String(identity?.user_metadata.username ?? profile.username ?? "");
   $("#profile-name").value = profile.fullName;
   $("#profile-student-id").value = profile.studentId;
   $("#profile-school").value = profile.schoolName;
@@ -890,7 +978,7 @@ function renderSettings(): void {
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => { input.checked = (input.value === "24") === profile.use24HourFormat; });
   $("#settings-storage-note").textContent = identity
     ? `Signed in as ${identity.email}. Workspace updates sync to your private Supabase workspace.`
-    : "This guest workspace is saved on this browser. Sign in with Google to back it up and sync across sessions.";
+    : "Sign in to access your private cloud workspace.";
   setSettingsTab(settingsTab);
 }
 
@@ -990,7 +1078,7 @@ function renderReport(): void {
   const data = reportData();
   const { shifts, tasks, minutes } = data;
   $("#report-range-error").hidden = data.valid;
-  $("#report-name").textContent = workspace.profile.fullName || "Guest workspace";
+  $("#report-name").textContent = workspace.profile.fullName || workspace.profile.username || "Intern";
   $("#report-company").textContent = [
     workspace.profile.companyName || "OJT placement not set",
     workspace.profile.supervisorName && `Supervisor: ${workspace.profile.supervisorName}`,
@@ -1147,7 +1235,7 @@ async function downloadPdf(): Promise<void> {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     const details = [
-      `Intern: ${profile.fullName || "Guest workspace"}`,
+      `Intern: ${profile.fullName || profile.username || "Intern"}`,
       `Student ID: ${profile.studentId || "—"}     School: ${profile.schoolName || "—"}`,
       `Program: ${profile.course || "—"}     Required hours: ${profile.targetHours}`,
       `Company: ${company}${customPlacement ? ` (${customPlacement.moaStatus || "Custom / unlisted"})` : ""}`,
@@ -1274,6 +1362,7 @@ function updateProfileAndContinue(): void {
   const now = new Date().toISOString();
   workspace.profile = {
     ...workspace.profile,
+    username: String(identity?.user_metadata.username ?? workspace.profile.username ?? ""),
     fullName: name,
     studentId: $("#setup-student-id").value.trim(),
     schoolName: $("#setup-school").value.trim(),
@@ -1764,19 +1853,21 @@ function endShift(): void {
 }
 
 function routeForCurrentState(): void {
-  if (identity && !isConfigured()) {
-    setupStep = "profile";
-    setScreen("setup");
-  } else if (!identity && activeSessionMode === "guest" && !isConfigured()) {
-    setupStep = "profile";
-    setScreen("setup");
-  } else if (isConfigured()) {
-    if (!identity && activeSessionMode !== "guest") saveActiveSessionMode("guest");
-    setScreen("workspace");
-    showView("dashboard");
-  } else {
+  if (!identity) {
     setScreen("landing");
+    return;
   }
+  if (!workspaceReady) {
+    setScreen("landing");
+    return;
+  }
+  if (!isConfigured()) {
+    setupStep = "profile";
+    setScreen("setup");
+    return;
+  }
+  setScreen("workspace");
+  showView("dashboard");
 }
 
 async function handleAuthSession(session: Session | null): Promise<void> {
@@ -1789,7 +1880,8 @@ async function handleAuthSession(session: Session | null): Promise<void> {
   }
   lastHandledAuthUserId = userId;
   identity = user;
-  if (user) saveActiveSessionMode("google", user.id);
+  workspaceReady = false;
+  if (user) workspace = createEmptyWorkspace();
   renderAccount();
   if (user && supabase) {
     setSyncStatus("syncing");
@@ -1797,6 +1889,17 @@ async function handleAuthSession(session: Session | null): Promise<void> {
       workspace = await synchronizeWorkspace(workspace, user);
       if (seedReachedMilestones()) scheduleSync();
       const googleName = String(user.user_metadata.full_name ?? user.user_metadata.name ?? "").trim();
+      const usernameCandidate = String(user.user_metadata.username ?? user.user_metadata.preferred_username ?? user.email?.split("@")[0] ?? "");
+      const username = normalizedUsername(usernameCandidate) || `intern-${user.id.slice(0, 8)}`;
+      if (user.user_metadata.username !== username) {
+        const { error } = await supabase.auth.updateUser({ data: { username } });
+        if (error) throw error;
+      }
+      if (workspace.profile.username !== username) {
+        workspace.profile = { ...workspace.profile, username };
+        persistWorkspace();
+        workspace = await synchronizeWorkspace(workspace, user);
+      }
       if (!workspace.profile.fullName.trim() && googleName) {
         workspace.profile = { ...workspace.profile, fullName: googleName };
         persistWorkspace();
@@ -1806,6 +1909,7 @@ async function handleAuthSession(session: Session | null): Promise<void> {
     authSessionWork = work;
     try {
       await work;
+      workspaceReady = true;
       setAuthPending(false);
       setSyncStatus("synced");
     } catch (error) {
@@ -1816,8 +1920,9 @@ async function handleAuthSession(session: Session | null): Promise<void> {
       if (authSessionWork === work) authSessionWork = null;
     }
   } else {
+    workspaceReady = false;
     setAuthPending(false);
-    setSyncStatus("local");
+    setSyncStatus("error");
   }
   routeForCurrentState();
 }
@@ -1866,6 +1971,7 @@ async function confirmSignOut(): Promise<void> {
       throw signOutError;
     }
     identity = null;
+    workspaceReady = false;
     authPending = false;
     workspace = createEmptyWorkspace();
     selectedAccent = ACCENTS[0].value;
@@ -1885,8 +1991,7 @@ async function confirmSignOut(): Promise<void> {
     lastHandledAuthUserId = null;
     applyTheme();
     $("#signout-dialog").close();
-    saveActiveSessionMode(null);
-    setSyncStatus("local");
+    setSyncStatus("error");
     setScreen("landing");
     showToast("You’re signed out. This browser is ready for a fresh workspace.");
   } catch (error) {
@@ -1898,7 +2003,7 @@ async function confirmSignOut(): Promise<void> {
 }
 
 async function resetWorkspaceData(): Promise<void> {
-  if (!window.confirm("Reset this Workplace? Your profile, placements, shifts, and accomplishments will be removed from this browser and Google sync.")) return;
+  if (!window.confirm("Reset this Workplace? Your profile, placements, shifts, and accomplishments will be removed from this browser and your cloud workspace.")) return;
   window.clearTimeout(syncTimer);
   try {
     if (syncInFlight) await syncInFlight;
@@ -1906,8 +2011,7 @@ async function resetWorkspaceData(): Promise<void> {
     if (identity) await replaceSyncedWorkspace(emptyWorkspace, identity);
     workspace = emptyWorkspace;
     if (!persistWorkspace()) throw new Error("The empty workspace could not be saved in this browser.");
-    saveActiveSessionMode(identity ? "google" : "guest", identity?.id);
-    setSyncStatus(identity ? "synced" : "local");
+    setSyncStatus("synced");
     setupStep = "profile";
     setScreen("setup");
     renderSetup();
@@ -2124,31 +2228,54 @@ function handleDelegatedClick(event: Event): void {
 
 function updateAccountActions(): void {
   $$<HTMLButtonElement>("[data-google-sign-in]").forEach((button) => button.addEventListener("click", () => void beginGoogleSignIn()));
+  $$<HTMLButtonElement>("[data-open-auth]").forEach((button) => button.addEventListener("click", () => {
+    openAuthDialog(button.dataset.openAuth === "signin" ? "signin" : "signup");
+  }));
   $("#account-auth-action").addEventListener("click", () => {
     $("#account-menu").removeAttribute("open");
     if (identity) exitAccount();
-    else void beginGoogleSignIn();
+    else openAuthDialog("signin");
   });
   $("#sign-out-action").addEventListener("click", () => void exitAccount());
 }
 
 function bindEvents(): void {
   document.addEventListener("click", handleDelegatedClick);
-  $$<HTMLButtonElement>("[data-start-guest]").forEach((button) => button.addEventListener("click", () => {
-    saveActiveSessionMode("guest");
-    setupStep = "profile";
-    setScreen("setup");
+  $("#auth-form").addEventListener("submit", (event) => void submitAuth(event as SubmitEvent));
+  $("#auth-mode-toggle").addEventListener("click", () => setAuthMode(authMode === "signup" ? "signin" : "signup"));
+  $("#auth-google-sign-in").addEventListener("click", () => void beginGoogleSignIn());
+  $$<HTMLButtonElement>("[data-toggle-password]").forEach((button) => button.addEventListener("click", () => {
+    const input = $(button.dataset.togglePassword ?? "") as HTMLInputElement;
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    button.textContent = showing ? "Show" : "Hide";
+    button.setAttribute("aria-label", showing ? "Show password" : "Hide password");
   }));
+  $("#auth-confirm-password").addEventListener("input", () => {
+    const confirmPassword = $("#auth-confirm-password").value;
+    const password = $("#auth-password").value;
+    if (confirmPassword && password !== confirmPassword) showAuthMessage("Your passwords don’t match yet.", true);
+    else if ($("#auth-error").textContent === "Your passwords don’t match yet.") showAuthMessage("", false);
+  });
+  $("#auth-password").addEventListener("input", () => {
+    const confirmPassword = $("#auth-confirm-password").value;
+    if (authMode === "signup" && confirmPassword && $("#auth-password").value !== confirmPassword) {
+      showAuthMessage("Your passwords don’t match yet.", true);
+    } else if ($("#auth-error").textContent === "Your passwords don’t match yet.") {
+      showAuthMessage("", false);
+    }
+  });
+  $("#auth-cancel").addEventListener("click", () => $("#auth-dialog").close());
   $$<HTMLElement>("[data-go-landing]").forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault();
-    setScreen("landing");
+    if (!identity) setScreen("landing");
+    else if (isConfigured()) setScreen("workspace");
+    else exitAccount();
   }));
   $("#setup-exit").addEventListener("click", () => {
-    if (isConfigured()) setScreen("workspace");
-    else {
-      saveActiveSessionMode(null);
-      setScreen("landing");
-    }
+    if (!identity) setScreen("landing");
+    else if (isConfigured()) setScreen("workspace");
+    else exitAccount();
   });
   $("#continue-to-companies").addEventListener("click", updateProfileAndContinue);
   $("#back-to-profile").addEventListener("click", () => {
@@ -2183,7 +2310,10 @@ function bindEvents(): void {
     setSettingsTab(button.dataset.settingsTab as SettingsTab);
   }));
   $("[role=tablist]").addEventListener("keydown", (event) => handleSettingsTabKeydown(event as KeyboardEvent));
-  $("#settings-account-action").addEventListener("click", () => void beginGoogleSignIn());
+  $("#settings-account-action").addEventListener("click", () => {
+    if (identity) void exitAccount();
+    else openAuthDialog("signin");
+  });
   $("#settings-sign-out").addEventListener("click", () => void exitAccount());
   $("#reset-workspace").addEventListener("click", () => void resetWorkspaceData());
   $("#shift-reminder-enabled").addEventListener("change", (event) => {
@@ -2294,7 +2424,7 @@ function routeInitial(): void {
   renderAccount();
   renderLandingPreview();
   applyTheme();
-  if (!supabase) $("#supabase-config-note").textContent = `${supabaseConfigError} Guest mode works without Supabase.`;
+  if (!supabase) $("#supabase-config-note").textContent = supabaseConfigError ?? "";
   else $("#supabase-config-note").textContent = "";
   if (supabase) {
     supabase.auth.onAuthStateChange((_event, session) => {
@@ -2317,18 +2447,7 @@ function routeInitial(): void {
 }
 
 function init(): void {
-  try {
-    loadActiveSessionMode();
-  } catch (error) {
-    showToast(`Saved sign-in state could not be read: ${error instanceof Error ? error.message : String(error)}`, true);
-  }
-  try {
-    workspace = loadLocalWorkspace();
-  } catch (error) {
-    workspace = createEmptyWorkspace();
-    showToast(`Saved workspace could not be read: ${error instanceof Error ? error.message : String(error)}`, true);
-  }
-  if (seedReachedMilestones()) persistWorkspace();
+  workspace = createEmptyWorkspace();
   bindEvents();
   routeInitial();
   window.setInterval(() => {

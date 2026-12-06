@@ -23,17 +23,18 @@ VITE_SUPABASE_ANON_KEY=<public-anon-or-publishable-key>
 
 Never put a Supabase `service_role` key in this browser app. `.env.local` is local-only and must not be committed.
 
-## Google OAuth configuration
+## Authentication configuration
 
-The app uses Supabase Auth with the Google provider and redirects back to `window.location.origin`.
+The app uses Supabase Auth for email/password accounts and Google OAuth. New email/password accounts provide a username, a real email address, and a password; the normalized username is stored in Auth user metadata and the cloud workspace. Passwords must be at least eight characters. When email confirmation is enabled in Supabase, new users confirm their email and then sign in to continue onboarding. With confirmation disabled, signup immediately opens onboarding.
 
-1. In Supabase, enable the Google provider and enter the OAuth client ID and secret from Google Cloud.
-2. In Google Cloud, add the Supabase callback URL as an authorized redirect URI:
+1. In Supabase, enable the Email provider. Configure email confirmation according to your account policy.
+2. To enable Google sign-in, enable the Google provider and enter the OAuth client ID and secret from Google Cloud.
+3. In Google Cloud, add the Supabase callback URL as an authorized redirect URI:
    `https://hrvrjauiprlbhveocsgd.supabase.co/auth/v1/callback`
-3. In Supabase **Authentication > URL Configuration**, set the production site URL and add the URLs that will actually serve the app to the redirect allow list. For local development, add:
+4. In Supabase **Authentication > URL Configuration**, set the production site URL and add the URLs that will actually serve the app to the redirect allow list. For local development, add:
    - `http://localhost:3000/**`
    - `http://127.0.0.1:3000/**` if you open the numeric loopback URL
-4. Add the deployed Vercel origin (for example, `https://<deployment>.vercel.app/**`) to the same allow list.
+5. Add the deployed Vercel origin (for example, `https://<deployment>.vercel.app/**`) to the same allow list.
 
 Use the URL printed by Vite. Do not start sign-in at one port and expect the callback to work at another. A connection-refused browser page means the callback origin has no running web server; restart `npm run dev` and retry.
 
@@ -54,7 +55,7 @@ The production bundle is written to `dist/`. Vercel uses `vercel.json` to route 
 | `src/main.ts` | UI rendering, event handlers, setup flow, settings, clock, history, and reports |
 | `src/models.ts` | Shared TypeScript data models, defaults, and accent palettes |
 | `src/workspace.ts` | Workspace creation, validation/normalization, and local browser persistence |
-| `src/supabase.ts` | Supabase client configuration, Google OAuth, and sign-out |
+| `src/supabase.ts` | Supabase client configuration, email/password auth, Google OAuth, and sign-out |
 | `src/sync.ts` | Workspace merge and synchronization with Supabase |
 | `companies.js` | Self-contained MOA company directory data |
 | `styles.css` | Layout, responsive rules, component styling, and reduced-motion behavior |
@@ -64,9 +65,9 @@ The production bundle is written to `dist/`. Vercel uses `vercel.json` to route 
 
 ## Workspace and sync
 
-Guest workspaces are saved in browser `localStorage` under `interngrid.website.v2`. The app creates an empty profile and empty activity lists; setup asks for four profile details, then offers MOA company selection or **Choose later**. Schedule, required hours, appearance, and account options can be changed later in Settings.
+Every workspace starts from the signed-in Supabase account. First-time users complete four profile details, then choose an MOA company or **Choose later**. Schedule, required hours, appearance, and account options can be changed later in Settings. The browser copy is only a cache; it is cleared on sign-out and is never loaded as an unauthenticated workspace.
 
-When signed in, the full workspace payload is synchronized to `public.intern_workspaces`, keyed by the authenticated Supabase `user_id`. The table must allow the signed-in user to read and upsert only their own row through Row Level Security. The JSONB `payload` contains the profile, custom companies, shifts, accomplishments, notifications, reached OJT milestones, and deletion markers. Avatar images are resized to small WebP data URLs and stored in the profile payload; they are also saved locally for guest use.
+The full workspace payload is synchronized to `public.intern_workspaces`, keyed by the authenticated Supabase `user_id`. The table must allow the signed-in user to read and upsert only their own row through Row Level Security. The JSONB `payload` contains the username and profile, custom companies, shifts, accomplishments, notifications, reached OJT milestones, and deletion markers. Avatar images are resized to small WebP data URLs and stored in the profile payload.
 
 The accent palettes are defined in `src/models.ts`. `src/main.ts` derives matching secondary accent, surface, and border tokens when the user changes palette or theme. Theme mode, accent, time format, and break presets are part of the same workspace payload.
 
