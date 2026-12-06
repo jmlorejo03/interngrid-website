@@ -21,7 +21,7 @@ import {
   OJT_MILESTONE_PERCENTAGES,
   saveLocalWorkspace,
 } from "./workspace";
-import { signInWithEmail, signInWithGoogle, signOut, signUpWithEmail, supabase, supabaseConfigError } from "./supabase";
+import { signInWithGoogle, signInWithUsername, signOut, signUpWithUsername, supabase, supabaseConfigError } from "./supabase";
 import { recordDeletion, replaceSyncedWorkspace, synchronizeWorkspace } from "./sync";
 
 const companies = window.INTERNGRID_COMPANIES;
@@ -84,7 +84,7 @@ const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>
 }[char] ?? char));
 
 const initials = (name: string): string => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "I";
-const normalizedUsername = (value: string): string => value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 24);
+const cleanUsername = (value: string): string => value.trim().replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 24);
 const avatarMarkup = (name: string): string => {
   const googlePicture = String(identity?.user_metadata.avatar_url ?? identity?.user_metadata.picture ?? "");
   const picture = workspace.profile.avatarDataUrl || (/^https:\/\//i.test(googlePicture) ? googlePicture : "");
@@ -233,7 +233,7 @@ function setAuthMode(mode: "signup" | "signin"): void {
   $("#auth-dialog-subtitle").textContent = mode === "signup"
     ? "Your OJT workspace will be saved securely to your account."
     : "Sign in to continue to your InternGrid workspace.";
-  $("#auth-username-field").hidden = mode !== "signup";
+  $("#auth-username-field").hidden = false;
   $("#auth-confirm-password-field").hidden = mode !== "signup";
   $("#auth-submit").textContent = mode === "signup" ? "Create account" : "Sign in";
   $("#auth-mode-toggle").textContent = mode === "signup" ? "Already have an account? Sign in" : "New to InternGrid? Create account";
@@ -268,11 +268,13 @@ function authErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/username.*(already|taken|exists)/i.test(message)) return "That username is already taken. Choose another one.";
   if (/already registered|already exists|user exists|duplicate/i.test(message)) {
-    return "An account with this email already exists. Sign in instead or use another email.";
+    return "That username is already taken. Sign in instead or choose another username.";
   }
-  if (/invalid login credentials/i.test(message)) return "That email and password combination wasn’t recognized.";
+  if (/invalid login credentials|invalid email or password/i.test(message)) return "Invalid username or password.";
   if (/password.*(weak|short)|should be at least/i.test(message)) return "Choose a password with at least 8 characters.";
-  if (/email.*(invalid|valid)/i.test(message)) return "Enter a valid email address.";
+  if (/email not confirmed|confirmation/i.test(message)) {
+    return "Username sign-in requires email confirmation to be disabled in Supabase Auth.";
+  }
   return message;
 }
 
@@ -280,15 +282,14 @@ async function submitAuth(event: SubmitEvent): Promise<void> {
   event.preventDefault();
   if (authPending) return;
   const username = $("#auth-username").value.trim();
-  const email = $("#auth-email").value.trim().toLowerCase();
   const password = $("#auth-password").value;
   const confirmPassword = $("#auth-confirm-password").value;
+  if (!/^[a-zA-Z0-9._-]{3,24}$/.test(username)) {
+    showAuthMessage("Username must be 3–24 characters and use only letters, numbers, dots, underscores, or hyphens.", true);
+    $("#auth-username").focus();
+    return;
+  }
   if (authMode === "signup") {
-    if (!/^[a-zA-Z0-9._-]{3,24}$/.test(username)) {
-      showAuthMessage("Username must be 3–24 characters and use only letters, numbers, dots, underscores, or hyphens.", true);
-      $("#auth-username").focus();
-      return;
-    }
     if (password.length < 8) {
       showAuthMessage("Choose a password with at least 8 characters.", true);
       $("#auth-password").focus();
@@ -300,22 +301,24 @@ async function submitAuth(event: SubmitEvent): Promise<void> {
       return;
     }
   }
-  if (!email || !password) {
-    showAuthMessage("Enter your email and password to continue.", true);
+  if (!password) {
+    showAuthMessage("Enter your password to continue.", true);
     return;
   }
   setAuthPending(true);
   showAuthMessage("", false);
   try {
     if (authMode === "signup") {
-      const hasSession = await signUpWithEmail(email, password, username.toLowerCase());
-      if (!hasSession) {
-        showAuthMessage("Your account is almost ready. Check your email to confirm your address, then sign in to continue setup.", false);
+      const result = await signUpWithUsername(username, password);
+      if (result === "username-taken") {
+        showAuthMessage("That username is already taken. Choose another one.", true);
+      } else if (result === "confirmation-required") {
+        showAuthMessage("Supabase did not start a session. Username accounts require email confirmation to be disabled. If this account was created, disable confirmations and use Sign in; no verification email can reach the internal address.", true);
       } else {
         $("#auth-dialog").close();
       }
     } else {
-      await signInWithEmail(email, password);
+      await signInWithUsername(username, password);
       $("#auth-dialog").close();
     }
   } catch (error) {
@@ -447,7 +450,7 @@ function renderAccount(): void {
   const name = signedIn
     ? workspace.profile.fullName.trim() || username || googleName || identity?.email || "Account"
     : "Sign in to continue";
-  const email = identity?.email ?? "";
+  const email = identity?.email?.toLowerCase().endsWith("@users.interngrid.app") ? "" : identity?.email ?? "";
   const accountStatus = syncStatus === "syncing"
     ? "Syncing to your cloud workspace…"
     : syncStatus === "synced"
@@ -977,7 +980,7 @@ function renderSettings(): void {
   renderShiftReminderStatus();
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => { input.checked = (input.value === "24") === profile.use24HourFormat; });
   $("#settings-storage-note").textContent = identity
-    ? `Signed in as ${identity.email}. Workspace updates sync to your private Supabase workspace.`
+    ? `Signed in as @${String(identity.user_metadata.username ?? profile.username)}. Workspace updates sync to your private Supabase workspace.`
     : "Sign in to access your private cloud workspace.";
   setSettingsTab(settingsTab);
 }
@@ -1890,7 +1893,7 @@ async function handleAuthSession(session: Session | null): Promise<void> {
       if (seedReachedMilestones()) scheduleSync();
       const googleName = String(user.user_metadata.full_name ?? user.user_metadata.name ?? "").trim();
       const usernameCandidate = String(user.user_metadata.username ?? user.user_metadata.preferred_username ?? user.email?.split("@")[0] ?? "");
-      const username = normalizedUsername(usernameCandidate) || `intern-${user.id.slice(0, 8)}`;
+      const username = cleanUsername(usernameCandidate) || `intern-${user.id.slice(0, 8)}`;
       if (user.user_metadata.username !== username) {
         const { error } = await supabase.auth.updateUser({ data: { username } });
         if (error) throw error;
@@ -2265,7 +2268,6 @@ function bindEvents(): void {
       showAuthMessage("", false);
     }
   });
-  $("#auth-cancel").addEventListener("click", () => $("#auth-dialog").close());
   $$<HTMLElement>("[data-go-landing]").forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault();
     if (!identity) setScreen("landing");

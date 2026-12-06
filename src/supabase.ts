@@ -45,24 +45,35 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw error;
 }
 
-export async function signUpWithEmail(email: string, password: string, username: string): Promise<boolean> {
+function usernameAuthEmail(username: string): string {
+  return `${username.trim().toLowerCase()}@users.interngrid.app`;
+}
+
+export async function signUpWithUsername(
+  username: string,
+  password: string,
+): Promise<"signed-in" | "username-taken" | "confirmation-required"> {
   if (!supabase) {
     throw new Error(supabaseConfigError ?? "Supabase is not configured.");
   }
   const { data, error } = await supabase.auth.signUp({
-    email,
+    email: usernameAuthEmail(username),
     password,
-    options: { data: { username } },
+    options: { data: { username: username.trim() } },
   });
   if (error) throw error;
-  return data.session !== null;
+  if (data.user?.identities?.length === 0) return "username-taken";
+  return data.session ? "signed-in" : "confirmation-required";
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<void> {
+export async function signInWithUsername(username: string, password: string): Promise<void> {
   if (!supabase) {
     throw new Error(supabaseConfigError ?? "Supabase is not configured.");
   }
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = await supabase.auth.signInWithPassword({
+    email: usernameAuthEmail(username),
+    password,
+  });
   if (error) throw error;
 }
 

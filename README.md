@@ -25,9 +25,9 @@ Never put a Supabase `service_role` key in this browser app. `.env.local` is loc
 
 ## Authentication configuration
 
-The app uses Supabase Auth for email/password accounts and Google OAuth. New email/password accounts provide a username, a real email address, and a password; the normalized username is stored in Auth user metadata and the cloud workspace. Passwords must be at least eight characters. When email confirmation is enabled in Supabase, new users confirm their email and then sign in to continue onboarding. With confirmation disabled, signup immediately opens onboarding.
+The app uses Supabase Auth for username/password accounts and Google OAuth. A trimmed username is stored in Auth user metadata and the cloud workspace; Supabase Auth receives a deterministic lowercase address in the `users.interngrid.app` domain. Passwords must be at least eight characters. Because these internal addresses cannot receive verification messages, disable email confirmation for the Supabase Email provider. With confirmation disabled, signup immediately opens onboarding.
 
-1. In Supabase, enable the Email provider. Configure email confirmation according to your account policy.
+1. In Supabase, enable the Email provider and disable email confirmations for username-based accounts.
 2. To enable Google sign-in, enable the Google provider and enter the OAuth client ID and secret from Google Cloud.
 3. In Google Cloud, add the Supabase callback URL as an authorized redirect URI:
    `https://hrvrjauiprlbhveocsgd.supabase.co/auth/v1/callback`
@@ -55,7 +55,7 @@ The production bundle is written to `dist/`. Vercel uses `vercel.json` to route 
 | `src/main.ts` | UI rendering, event handlers, setup flow, settings, clock, history, and reports |
 | `src/models.ts` | Shared TypeScript data models, defaults, and accent palettes |
 | `src/workspace.ts` | Workspace creation, validation/normalization, and local browser persistence |
-| `src/supabase.ts` | Supabase client configuration, email/password auth, Google OAuth, and sign-out |
+| `src/supabase.ts` | Supabase client configuration, username/password auth, Google OAuth, and sign-out |
 | `src/sync.ts` | Workspace merge and synchronization with Supabase |
 | `companies.js` | Self-contained MOA company directory data |
 | `styles.css` | Layout, responsive rules, component styling, and reduced-motion behavior |

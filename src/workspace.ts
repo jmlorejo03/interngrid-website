@@ -48,7 +48,7 @@ export function normalizeProfile(value: unknown): UserProfile {
   const profile: UserProfile = {
     ...defaults,
     id: typeof legacy.id === "number" ? legacy.id : 1,
-    username: String(legacy.username ?? ""),
+    username: String(legacy.username ?? "").trim(),
     fullName: String(legacy.fullName ?? legacy.name ?? ""),
     avatarDataUrl: typeof legacy.avatarDataUrl === "string" &&
       legacy.avatarDataUrl.length <= 400_000 &&

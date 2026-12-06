@@ -150,6 +150,8 @@ a { color: inherit; text-decoration: none; }
 .button-text:hover { color: var(--green-dark); }
 .button-symbol { color: #687670; font-size: 15px; }
 .button-full { width: 100%; justify-content: space-between; }
+#auth-submit { display: flex; align-items: center; justify-content: center; text-align: center; }
+#auth-google-sign-in { display: flex; align-items: center; justify-content: center; gap: .625rem; text-align: center; }
 .plus { font-size: 18px; font-weight: 400; }
 
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
