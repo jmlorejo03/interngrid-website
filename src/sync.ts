@@ -7,7 +7,11 @@ import {
   OJT_MILESTONE_PERCENTAGES,
   saveLocalWorkspace,
 } from "./workspace";
-import { supabase } from "./supabase";
+import {
+  fetchLocalAccountWorkspace,
+  saveLocalAccountWorkspace,
+  supabase,
+} from "./supabase";
 
 function asRecord(value: unknown): Record<string, unknown> {
   if (value === null || value === undefined) return {};
@@ -101,16 +105,7 @@ function applyTombstones<T extends { syncId: string; updatedAt?: string }>(
   });
 }
 
-export async function synchronizeWorkspace(local: WorkspacePayload, user: User): Promise<WorkspacePayload> {
-  if (!supabase) throw new Error("Supabase is not configured.");
-  const { data: remoteRow, error: readError } = await supabase
-    .from("intern_workspaces")
-    .select("payload")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (readError) throw readError;
-
-  const remote = asRecord(remoteRow?.payload);
+function mergeWorkspace(local: WorkspacePayload, remote: Record<string, unknown>): WorkspacePayload {
   const remoteProfile = normalizeProfile(remote.profile);
   const remoteProfileDate = Date.parse(remoteProfile.updatedAt ?? "");
   const localProfileDate = Date.parse(local.profile.updatedAt ?? "");
@@ -159,6 +154,19 @@ export async function synchronizeWorkspace(local: WorkspacePayload, user: User):
     tombstones,
     syncedAt: new Date().toISOString(),
   };
+  return payload;
+}
+
+export async function synchronizeWorkspace(local: WorkspacePayload, user: User): Promise<WorkspacePayload> {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data: remoteRow, error: readError } = await supabase
+    .from("intern_workspaces")
+    .select("payload")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (readError) throw readError;
+
+  const payload = mergeWorkspace(local, asRecord(remoteRow?.payload));
   saveLocalWorkspace(payload);
   const { error: writeError } = await supabase.from("intern_workspaces").upsert(
     {
@@ -169,6 +177,17 @@ export async function synchronizeWorkspace(local: WorkspacePayload, user: User):
     { onConflict: "user_id" },
   );
   if (writeError) throw writeError;
+  return payload;
+}
+
+export async function synchronizeLocalAccountWorkspace(
+  local: WorkspacePayload,
+  sessionToken: string,
+): Promise<WorkspacePayload> {
+  const remote = asRecord(await fetchLocalAccountWorkspace(sessionToken));
+  const payload = mergeWorkspace(local, remote);
+  saveLocalWorkspace(payload);
+  await saveLocalAccountWorkspace(sessionToken, payload);
   return payload;
 }
 
@@ -183,6 +202,10 @@ export async function replaceSyncedWorkspace(payload: WorkspacePayload, user: Us
     { onConflict: "user_id" },
   );
   if (error) throw error;
+}
+
+export async function replaceLocalAccountWorkspace(payload: WorkspacePayload, sessionToken: string): Promise<void> {
+  await saveLocalAccountWorkspace(sessionToken, payload);
 }
 
 export function recordDeletion(

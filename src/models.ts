@@ -120,6 +120,14 @@ export interface AuthIdentity {
   name: string;
 }
 
+export interface LocalAccountSession {
+  account_id: string;
+  username: string;
+  linked_google_email: string | null;
+  linked_google_user_id: string | null;
+  session_token: string;
+}
+
 export type SyncStatus = "syncing" | "synced" | "error";
 
 export const DEFAULT_ACCENT = 0xff087f73;

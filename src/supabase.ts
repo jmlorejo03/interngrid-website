@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { LocalAccountSession } from "./models";
 
 const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || "";
 const publicKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || "";
@@ -45,36 +46,96 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw error;
 }
 
-function usernameAuthEmail(username: string): string {
-  return `${username.trim().toLowerCase()}@users.interngrid.app`;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export async function signUpWithUsername(
-  username: string,
-  password: string,
-): Promise<"signed-in" | "username-taken" | "confirmation-required"> {
+function localAccountSessionFrom(value: unknown): LocalAccountSession {
+  if (!isRecord(value) ||
+    typeof value.account_id !== "string" ||
+    typeof value.username !== "string" ||
+    typeof value.session_token !== "string" ||
+    (value.linked_google_email !== null && typeof value.linked_google_email !== "string") ||
+    (value.linked_google_user_id !== null && typeof value.linked_google_user_id !== "string")) {
+    throw new Error("Supabase returned an invalid local account session.");
+  }
+  return {
+    account_id: value.account_id,
+    username: value.username,
+    linked_google_email: value.linked_google_email,
+    linked_google_user_id: value.linked_google_user_id,
+    session_token: value.session_token,
+  };
+}
+
+export async function registerLocalAccount(username: string, password: string): Promise<LocalAccountSession> {
   if (!supabase) {
     throw new Error(supabaseConfigError ?? "Supabase is not configured.");
   }
-  const { data, error } = await supabase.auth.signUp({
-    email: usernameAuthEmail(username),
-    password,
-    options: { data: { username: username.trim() } },
+  const { data, error } = await supabase.rpc("register_local_account", {
+    p_username: username.trim(),
+    p_password: password,
   });
   if (error) throw error;
-  if (data.user?.identities?.length === 0) return "username-taken";
-  return data.session ? "signed-in" : "confirmation-required";
+  return localAccountSessionFrom(data);
 }
 
-export async function signInWithUsername(username: string, password: string): Promise<void> {
+export async function loginLocalAccount(username: string, password: string): Promise<LocalAccountSession> {
   if (!supabase) {
     throw new Error(supabaseConfigError ?? "Supabase is not configured.");
   }
-  const { error } = await supabase.auth.signInWithPassword({
-    email: usernameAuthEmail(username),
-    password,
+  const { data, error } = await supabase.rpc("login_local_account", {
+    p_username: username.trim(),
+    p_password: password,
   });
   if (error) throw error;
+  if (isRecord(data) && data.error === "invalid_credentials") {
+    throw new Error("invalid_credentials");
+  }
+  return localAccountSessionFrom(data);
+}
+
+export async function fetchLocalAccountWorkspace(sessionToken: string): Promise<unknown> {
+  if (!supabase) throw new Error(supabaseConfigError ?? "Supabase is not configured.");
+  const { data, error } = await supabase.rpc("get_local_account_workspace", {
+    p_session_token: sessionToken,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function saveLocalAccountWorkspace(sessionToken: string, payload: unknown): Promise<void> {
+  if (!supabase) throw new Error(supabaseConfigError ?? "Supabase is not configured.");
+  const { error } = await supabase.rpc("save_local_account_workspace", {
+    p_session_token: sessionToken,
+    p_payload: payload,
+  });
+  if (error) throw error;
+}
+
+export async function revokeLocalAccountSession(sessionToken: string): Promise<void> {
+  if (!supabase) throw new Error(supabaseConfigError ?? "Supabase is not configured.");
+  const { error } = await supabase.rpc("logout_local_account", {
+    p_session_token: sessionToken,
+  });
+  if (error) throw error;
+}
+
+export async function linkLocalAccountToGoogle(
+  sessionToken: string,
+): Promise<Pick<LocalAccountSession, "account_id" | "username" | "linked_google_email" | "linked_google_user_id">> {
+  if (!supabase) throw new Error(supabaseConfigError ?? "Supabase is not configured.");
+  const { data, error } = await supabase.rpc("link_local_account_google", {
+    p_session_token: sessionToken,
+  });
+  if (error) throw error;
+  const session = localAccountSessionFrom({ ...data, session_token: sessionToken });
+  return {
+    account_id: session.account_id,
+    username: session.username,
+    linked_google_email: session.linked_google_email,
+    linked_google_user_id: session.linked_google_user_id,
+  };
 }
 
 export async function signOut(): Promise<void> {

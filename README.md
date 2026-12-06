@@ -25,16 +25,17 @@ Never put a Supabase `service_role` key in this browser app. `.env.local` is loc
 
 ## Authentication configuration
 
-The app uses Supabase Auth for username/password accounts and Google OAuth. A trimmed username is stored in Auth user metadata and the cloud workspace; Supabase Auth receives a deterministic lowercase address in the `users.interngrid.app` domain. Passwords must be at least eight characters. Because these internal addresses cannot receive verification messages, disable email confirmation for the Supabase Email provider. With confirmation disabled, signup immediately opens onboarding.
+Username/password accounts use the `register_local_account` and `login_local_account` Postgres RPCs; they do not use Supabase Auth email sign-up or synthetic email addresses. Usernames are 3–24 letters, numbers, dots, underscores, or hyphens, and passwords must be at least eight characters. Local accounts use their own 30-day server-side sessions and a separate `public.intern_local_workspaces` table. Apply [`supabase/local_accounts.sql`](./supabase/local_accounts.sql) in the Supabase SQL Editor before enabling local account registration. The script creates the account/session/workspace tables and the session-validated RPCs.
 
-1. In Supabase, enable the Email provider and disable email confirmations for username-based accounts.
-2. To enable Google sign-in, enable the Google provider and enter the OAuth client ID and secret from Google Cloud.
-3. In Google Cloud, add the Supabase callback URL as an authorized redirect URI:
+The existing `public.intern_workspaces` table remains for Google-authenticated accounts and is protected by its `auth.uid()` row policy. A username account is not associated with a Google identity unless the user explicitly selects **Connect Google account** in **Settings → Account**. Linking merges the workspace into the Google workspace and continues syncing both copies.
+
+1. To enable Google sign-in and account linking, enable the Google provider in Supabase and enter the OAuth client ID and secret from Google Cloud.
+2. In Google Cloud, add the Supabase callback URL as an authorized redirect URI:
    `https://hrvrjauiprlbhveocsgd.supabase.co/auth/v1/callback`
-4. In Supabase **Authentication > URL Configuration**, set the production site URL and add the URLs that will actually serve the app to the redirect allow list. For local development, add:
+3. In Supabase **Authentication > URL Configuration**, set the production site URL and add the URLs that will actually serve the app to the redirect allow list. For local development, add:
    - `http://localhost:3000/**`
    - `http://127.0.0.1:3000/**` if you open the numeric loopback URL
-5. Add the deployed Vercel origin (for example, `https://<deployment>.vercel.app/**`) to the same allow list.
+4. Add the deployed Vercel origin (for example, `https://<deployment>.vercel.app/**`) to the same allow list.
 
 Use the URL printed by Vite. Do not start sign-in at one port and expect the callback to work at another. A connection-refused browser page means the callback origin has no running web server; restart `npm run dev` and retry.
 
@@ -55,8 +56,9 @@ The production bundle is written to `dist/`. Vercel uses `vercel.json` to route 
 | `src/main.ts` | UI rendering, event handlers, setup flow, settings, clock, history, and reports |
 | `src/models.ts` | Shared TypeScript data models, defaults, and accent palettes |
 | `src/workspace.ts` | Workspace creation, validation/normalization, and local browser persistence |
-| `src/supabase.ts` | Supabase client configuration, username/password auth, Google OAuth, and sign-out |
-| `src/sync.ts` | Workspace merge and synchronization with Supabase |
+| `src/supabase.ts` | Supabase client configuration, local-account RPCs, Google OAuth, and sign-out |
+| `src/sync.ts` | Workspace merge and synchronization with local-account RPCs and Google workspaces |
+| `supabase/local_accounts.sql` | Local username account schema and session-validated workspace/auth RPCs |
 | `companies.js` | Self-contained MOA company directory data |
 | `styles.css` | Layout, responsive rules, component styling, and reduced-motion behavior |
 | `theme.css` | Light/dark surfaces, accent tokens, and theme-specific refinements |
@@ -67,7 +69,7 @@ The production bundle is written to `dist/`. Vercel uses `vercel.json` to route 
 
 Every workspace starts from the signed-in Supabase account. First-time users complete four profile details, then choose an MOA company or **Choose later**. Schedule, required hours, appearance, and account options can be changed later in Settings. The browser copy is only a cache; it is cleared on sign-out and is never loaded as an unauthenticated workspace.
 
-The full workspace payload is synchronized to `public.intern_workspaces`, keyed by the authenticated Supabase `user_id`. The table must allow the signed-in user to read and upsert only their own row through Row Level Security. The JSONB `payload` contains the username and profile, custom companies, shifts, accomplishments, notifications, reached OJT milestones, and deletion markers. Avatar images are resized to small WebP data URLs and stored in the profile payload.
+Google account workspaces are synchronized to `public.intern_workspaces`, keyed by the authenticated Supabase `user_id`. Local username account workspaces are synchronized to `public.intern_local_workspaces` through RPCs that validate a hashed, expiring session token; the browser receives no direct table grants. Both payloads contain the username and profile, custom companies, shifts, accomplishments, notifications, reached OJT milestones, and deletion markers. Avatar images are resized to small WebP data URLs and stored in the profile payload.
 
 The accent palettes are defined in `src/models.ts`. `src/main.ts` derives matching secondary accent, surface, and border tokens when the user changes palette or theme. Theme mode, accent, time format, and break presets are part of the same workspace payload.
 

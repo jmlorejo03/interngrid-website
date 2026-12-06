@@ -5,6 +5,7 @@ import {
   WEEKDAY_LABELS,
   type CompanyListing,
   type CustomCompany,
+  type LocalAccountSession,
   type ShiftLog,
   type SyncStatus,
   type TaskEntry,
@@ -21,10 +22,27 @@ import {
   OJT_MILESTONE_PERCENTAGES,
   saveLocalWorkspace,
 } from "./workspace";
-import { signInWithGoogle, signInWithUsername, signOut, signUpWithUsername, supabase, supabaseConfigError } from "./supabase";
-import { recordDeletion, replaceSyncedWorkspace, synchronizeWorkspace } from "./sync";
+import {
+  linkLocalAccountToGoogle,
+  loginLocalAccount,
+  registerLocalAccount,
+  revokeLocalAccountSession,
+  signInWithGoogle,
+  signOut,
+  supabase,
+  supabaseConfigError,
+} from "./supabase";
+import {
+  recordDeletion,
+  replaceLocalAccountWorkspace,
+  replaceSyncedWorkspace,
+  synchronizeLocalAccountWorkspace,
+  synchronizeWorkspace,
+} from "./sync";
 
 const companies = window.INTERNGRID_COMPANIES;
+const LOCAL_ACCOUNT_SESSION_KEY = "interngrid.local-account-session.v1";
+const LOCAL_GOOGLE_LINK_PENDING_KEY = "interngrid.local-google-link-pending.v1";
 const MAX_SOURCE_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_COMPRESSED_PHOTO_BYTES = 900 * 1024;
 const MAX_COMPRESSED_AVATAR_BYTES = 256 * 1024;
@@ -49,6 +67,7 @@ const $$ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentN
 
 let workspace: WorkspacePayload;
 let identity: User | null = null;
+let activeLocalAccount: LocalAccountSession | null = null;
 let currentView = "dashboard";
 let setupStep: "profile" | "company" = "profile";
 type SettingsTab = "profile" | "ojt" | "appearance" | "account";
@@ -85,8 +104,49 @@ const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>
 
 const initials = (name: string): string => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "I";
 const cleanUsername = (value: string): string => value.trim().replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 24);
+const hasAccount = (): boolean => activeLocalAccount !== null || identity !== null;
+const isLinkedGoogleUser = (user: User | null = identity): boolean =>
+  user !== null && activeLocalAccount !== null && activeLocalAccount.linked_google_user_id === user.id;
+
+function isLocalAccountSession(value: unknown): value is LocalAccountSession {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const entry = value as Record<string, unknown>;
+  return typeof entry.account_id === "string" &&
+    typeof entry.username === "string" &&
+    typeof entry.session_token === "string" &&
+    (entry.linked_google_email === null || typeof entry.linked_google_email === "string") &&
+    (entry.linked_google_user_id === null || typeof entry.linked_google_user_id === "string");
+}
+
+function readLocalAccountSession(): LocalAccountSession | null {
+  const raw = localStorage.getItem(LOCAL_ACCOUNT_SESSION_KEY);
+  if (!raw) return null;
+  const parsed: unknown = JSON.parse(raw);
+  if (!isLocalAccountSession(parsed)) throw new Error("The saved username account session is invalid.");
+  return parsed;
+}
+
+function saveLocalAccountSession(session: LocalAccountSession): void {
+  localStorage.setItem(LOCAL_ACCOUNT_SESSION_KEY, JSON.stringify(session));
+  activeLocalAccount = session;
+}
+
+function clearLocalAccountSession(): void {
+  activeLocalAccount = null;
+  localStorage.removeItem(LOCAL_ACCOUNT_SESSION_KEY);
+}
+
+function pendingGoogleLinkAccountId(): string | null {
+  return sessionStorage.getItem(LOCAL_GOOGLE_LINK_PENDING_KEY);
+}
+
+function clearPendingGoogleLink(): void {
+  sessionStorage.removeItem(LOCAL_GOOGLE_LINK_PENDING_KEY);
+}
+
 const avatarMarkup = (name: string): string => {
-  const googlePicture = String(identity?.user_metadata.avatar_url ?? identity?.user_metadata.picture ?? "");
+  const googlePicture = String((activeLocalAccount && !isLinkedGoogleUser() ? null : identity?.user_metadata.avatar_url) ??
+    (activeLocalAccount && !isLinkedGoogleUser() ? null : identity?.user_metadata.picture) ?? "");
   const picture = workspace.profile.avatarDataUrl || (/^https:\/\//i.test(googlePicture) ? googlePicture : "");
   return picture
     ? `<img src="${escapeHtml(picture)}" alt="" referrerpolicy="no-referrer">`
@@ -266,16 +326,27 @@ function showAuthMessage(message: string, isError: boolean): void {
 
 function authErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  if (/username.*(already|taken|exists)/i.test(message)) return "That username is already taken. Choose another one.";
-  if (/already registered|already exists|user exists|duplicate/i.test(message)) {
-    return "That username is already taken. Sign in instead or choose another username.";
-  }
-  if (/invalid login credentials|invalid email or password/i.test(message)) return "Invalid username or password.";
-  if (/password.*(weak|short)|should be at least/i.test(message)) return "Choose a password with at least 8 characters.";
-  if (/email not confirmed|confirmation/i.test(message)) {
-    return "Username sign-in requires email confirmation to be disabled in Supabase Auth.";
-  }
+  if (/username[_ ]?(taken|already|exists)|already registered|duplicate/i.test(message)) return "That username is already taken. Choose another one or sign in.";
+  if (/invalid credentials|invalid login credentials/i.test(message)) return "Invalid username or password.";
+  if (/invalid_username/i.test(message)) return "Enter a valid username.";
+  if (/invalid_password/i.test(message)) return "Choose a password with at least 8 characters.";
+  if (/local_session_expired/i.test(message)) return "Your session expired. Sign in again to continue.";
+  if (/google_account_already_linked|local_account_already_linked/i.test(message)) return "That Google account is already linked to another username account.";
+  if (/google_sign_in_required/i.test(message)) return "Continue with Google to link your account.";
   return message;
+}
+
+async function activateLocalAccount(session: LocalAccountSession): Promise<void> {
+  saveLocalAccountSession(session);
+  identity = null;
+  lastHandledAuthUserId = null;
+  workspaceReady = false;
+  workspace = createEmptyWorkspace();
+  setSyncStatus("syncing");
+  workspace = await synchronizeLocalAccountWorkspace(workspace, session.session_token);
+  workspaceReady = true;
+  setSyncStatus("synced");
+  routeForCurrentState();
 }
 
 async function submitAuth(event: SubmitEvent): Promise<void> {
@@ -308,19 +379,11 @@ async function submitAuth(event: SubmitEvent): Promise<void> {
   setAuthPending(true);
   showAuthMessage("", false);
   try {
-    if (authMode === "signup") {
-      const result = await signUpWithUsername(username, password);
-      if (result === "username-taken") {
-        showAuthMessage("That username is already taken. Choose another one.", true);
-      } else if (result === "confirmation-required") {
-        showAuthMessage("Supabase did not start a session. Username accounts require email confirmation to be disabled. If this account was created, disable confirmations and use Sign in; no verification email can reach the internal address.", true);
-      } else {
-        $("#auth-dialog").close();
-      }
-    } else {
-      await signInWithUsername(username, password);
-      $("#auth-dialog").close();
-    }
+    const session = authMode === "signup"
+      ? await registerLocalAccount(username, password)
+      : await loginLocalAccount(username, password);
+    await activateLocalAccount(session);
+    $("#auth-dialog").close();
   } catch (error) {
     showAuthMessage(authErrorMessage(error), true);
   } finally {
@@ -354,9 +417,9 @@ function setSyncStatus(status: SyncStatus): void {
 
 function scheduleSync(): void {
   persistWorkspace();
-  if (!identity || !supabase) {
+  if ((!identity && !activeLocalAccount) || !supabase) {
     setSyncStatus("error");
-    showToast("Sign in to save changes to your cloud workspace.", true);
+    showToast("Sign in to save changes to your workspace.", true);
     return;
   }
   window.clearTimeout(syncTimer);
@@ -367,13 +430,22 @@ function scheduleSync(): void {
 }
 
 async function syncWorkspace(): Promise<void> {
+  const localAccount = activeLocalAccount;
   const user = identity;
-  if (!user || !supabase) return;
+  if ((!localAccount && !user) || !supabase) return;
   if (syncInFlight) return syncInFlight;
   setSyncStatus("syncing");
   syncInFlight = (async () => {
     try {
-      workspace = await synchronizeWorkspace(workspace, user);
+      if (localAccount) {
+        let payload = workspace;
+        if (user && localAccount.linked_google_user_id === user.id) {
+          payload = await synchronizeWorkspace(payload, user);
+        }
+        workspace = await synchronizeLocalAccountWorkspace(payload, localAccount.session_token);
+      } else if (user) {
+        workspace = await synchronizeWorkspace(workspace, user);
+      }
       setSyncStatus("synced");
       renderWorkspace();
     } catch (error) {
@@ -444,17 +516,22 @@ function saveBreakPreferences(): void {
 }
 
 function renderAccount(): void {
-  const signedIn = identity !== null;
-  const googleName = String(identity?.user_metadata.full_name ?? identity?.user_metadata.name ?? "").trim();
-  const username = String(identity?.user_metadata.username ?? workspace.profile.username ?? "").trim();
+  const signedIn = hasAccount();
+  const googleUser = activeLocalAccount && !isLinkedGoogleUser() ? null : identity;
+  const googleName = String(googleUser?.user_metadata.full_name ?? googleUser?.user_metadata.name ?? "").trim();
+  const username = activeLocalAccount?.username ??
+    String(identity?.user_metadata.username ?? workspace.profile.username ?? "").trim();
   const name = signedIn
     ? workspace.profile.fullName.trim() || username || googleName || identity?.email || "Account"
     : "Sign in to continue";
-  const email = identity?.email?.toLowerCase().endsWith("@users.interngrid.app") ? "" : identity?.email ?? "";
+  const email = activeLocalAccount
+    ? activeLocalAccount.linked_google_email ?? ""
+    : identity?.email ?? "";
+  const googleLinked = activeLocalAccount !== null && isLinkedGoogleUser();
   const accountStatus = syncStatus === "syncing"
-    ? "Syncing to your cloud workspace…"
+    ? "Syncing your workspace…"
     : syncStatus === "synced"
-      ? "Cloud workspace synced"
+      ? "Workspace synced"
       : syncStatus === "error"
         ? "Sync needs attention"
         : "Not signed in";
@@ -466,7 +543,7 @@ function renderAccount(): void {
   $("#sidebar-account-status").textContent = signedIn ? (email || username) : accountStatus;
   $("#top-account-status").textContent = accountStatus;
   $("#account-menu-name").textContent = String(name);
-  $("#account-menu-email").textContent = signedIn ? (email || username) : "Your account";
+  $("#account-menu-email").textContent = signedIn ? (email || `@${username}`) : "Your account";
   $("#sync-status").className = `sync-status ${syncStatus}`;
   $("#sync-status").innerHTML = `<i></i><span>${escapeHtml(accountStatus)}</span>`;
   $("#account-auth-action").textContent = authPending ? "Connecting…" : "Sign in";
@@ -478,9 +555,16 @@ function renderAccount(): void {
   $("#settings-account-email-label").textContent = email;
   $("#settings-sync-state").className = `sync-status ${syncStatus}`;
   $("#settings-sync-state").innerHTML = `<i></i><span>${escapeHtml(accountStatus)}</span>`;
-  $("#settings-account-action").textContent = authPending ? "Please wait…" : "Sign in";
-  $("#settings-account-action").disabled = authPending;
-  $("#settings-account-action").hidden = signedIn;
+  const settingsAccountAction = $("#settings-account-action") as HTMLButtonElement;
+  settingsAccountAction.textContent = authPending
+    ? "Please wait…"
+    : activeLocalAccount
+      ? googleLinked
+        ? "Google account connected"
+        : activeLocalAccount.linked_google_user_id ? "Reconnect Google account" : "Connect Google account"
+      : "Sign in";
+  settingsAccountAction.disabled = authPending || googleLinked;
+  settingsAccountAction.hidden = signedIn && !activeLocalAccount;
   $("#settings-sign-out").hidden = !signedIn;
   renderNotificationCenter();
 }
@@ -950,7 +1034,8 @@ function renderSetupCompanies(): void {
 
 function renderSettings(): void {
   const profile = workspace.profile;
-  $("#profile-username").value = String(identity?.user_metadata.username ?? profile.username ?? "");
+  $("#profile-username").value = activeLocalAccount?.username ??
+    String(identity?.user_metadata.username ?? profile.username ?? "");
   $("#profile-name").value = profile.fullName;
   $("#profile-student-id").value = profile.studentId;
   $("#profile-school").value = profile.schoolName;
@@ -979,9 +1064,11 @@ function renderSettings(): void {
   $("#shift-reminder-enabled").checked = profile.shiftReminderEnabled;
   renderShiftReminderStatus();
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => { input.checked = (input.value === "24") === profile.use24HourFormat; });
-  $("#settings-storage-note").textContent = identity
-    ? `Signed in as @${String(identity.user_metadata.username ?? profile.username)}. Workspace updates sync to your private Supabase workspace.`
-    : "Sign in to access your private cloud workspace.";
+  $("#settings-storage-note").textContent = activeLocalAccount
+    ? `Signed in as @${activeLocalAccount.username}. Workspace updates sync to your private local-account workspace${activeLocalAccount.linked_google_email ? " and linked Google account" : ""}.`
+    : identity
+      ? `Signed in as @${String(identity.user_metadata.username ?? profile.username)}. Workspace updates sync to your private Supabase workspace.`
+      : "Sign in to access your private cloud workspace.";
   setSettingsTab(settingsTab);
 }
 
@@ -1365,7 +1452,8 @@ function updateProfileAndContinue(): void {
   const now = new Date().toISOString();
   workspace.profile = {
     ...workspace.profile,
-    username: String(identity?.user_metadata.username ?? workspace.profile.username ?? ""),
+    username: activeLocalAccount?.username ??
+      String(identity?.user_metadata.username ?? workspace.profile.username ?? ""),
     fullName: name,
     studentId: $("#setup-student-id").value.trim(),
     schoolName: $("#setup-school").value.trim(),
@@ -1373,7 +1461,7 @@ function updateProfileAndContinue(): void {
     updatedAt: now,
   };
   if (!persistWorkspace()) return;
-  if (identity) void syncWorkspace();
+  if (hasAccount()) void syncWorkspace();
   setupStep = "company";
   renderSetup();
 }
@@ -1381,7 +1469,7 @@ function updateProfileAndContinue(): void {
 function completeSetupWithoutPlacement(): void {
   workspace.profile = { ...workspace.profile, updatedAt: workspace.profile.updatedAt ?? new Date().toISOString() };
   if (!persistWorkspace()) return;
-  if (identity) void syncWorkspace();
+  if (hasAccount()) void syncWorkspace();
   setScreen("workspace");
   showView("dashboard");
   showToast("Your workspace is ready. You can add a placement whenever you like.");
@@ -1856,7 +1944,7 @@ function endShift(): void {
 }
 
 function routeForCurrentState(): void {
-  if (!identity) {
+  if (!hasAccount()) {
     setScreen("landing");
     return;
   }
@@ -1873,7 +1961,85 @@ function routeForCurrentState(): void {
   showView("dashboard");
 }
 
+async function handleLocalAccountAuthSession(session: Session | null): Promise<void> {
+  const account = activeLocalAccount;
+  if (!account) return;
+  const user = session?.user ?? null;
+  const pendingLink = pendingGoogleLinkAccountId() === account.account_id;
+  const userId = user?.id ?? null;
+  const workspaceWasReady = workspaceReady;
+
+  if (userId === lastHandledAuthUserId && authSessionWork) {
+    await authSessionWork;
+    routeForCurrentState();
+    return;
+  }
+  if (userId === lastHandledAuthUserId && !pendingLink) {
+    routeForCurrentState();
+    return;
+  }
+  lastHandledAuthUserId = userId;
+
+  if (!user) {
+    if (pendingGoogleLinkAccountId()) {
+      clearPendingGoogleLink();
+      showToast("Google account connection was canceled.");
+    }
+    identity = null;
+    setSyncStatus(workspaceReady ? "synced" : "error");
+    routeForCurrentState();
+    return;
+  }
+
+  if (!pendingLink && account.linked_google_user_id !== user.id) {
+    identity = null;
+    setSyncStatus(workspaceReady ? "synced" : "error");
+    routeForCurrentState();
+    return;
+  }
+
+  identity = user;
+  workspaceReady = false;
+  setSyncStatus("syncing");
+  const work = (async () => {
+    workspace = await synchronizeWorkspace(workspace, user);
+    if (pendingLink) {
+      const linked = await linkLocalAccountToGoogle(account.session_token);
+      const updatedAccount: LocalAccountSession = {
+        ...account,
+        ...linked,
+        session_token: account.session_token,
+      };
+      saveLocalAccountSession(updatedAccount);
+      clearPendingGoogleLink();
+    }
+    workspace = await synchronizeLocalAccountWorkspace(workspace, account.session_token);
+  })();
+  authSessionWork = work;
+  try {
+    await work;
+    workspaceReady = true;
+    setAuthPending(false);
+    setSyncStatus("synced");
+    if (pendingLink) showToast("Google account connected. Your workspace is now synced to both accounts.");
+  } catch (error) {
+    identity = null;
+    if (pendingLink) clearPendingGoogleLink();
+    workspaceReady = workspaceWasReady;
+    setAuthPending(false);
+    setSyncStatus("error");
+    showToast(`Could not sync or connect your Google account: ${error instanceof Error ? error.message : String(error)}`, true);
+  } finally {
+    if (authSessionWork === work) authSessionWork = null;
+  }
+  routeForCurrentState();
+}
+
 async function handleAuthSession(session: Session | null): Promise<void> {
+  if (activeLocalAccount) {
+    await handleLocalAccountAuthSession(session);
+    return;
+  }
   const user = session?.user ?? null;
   const userId = user?.id ?? null;
   if (userId === lastHandledAuthUserId) {
@@ -1931,6 +2097,10 @@ async function handleAuthSession(session: Session | null): Promise<void> {
 }
 
 async function beginGoogleSignIn(): Promise<void> {
+  if (activeLocalAccount) {
+    showToast("Connect Google from Settings → Account to link it to this username account.", true);
+    return;
+  }
   if (authPending) return;
   setAuthPending(true);
   try {
@@ -1941,8 +2111,22 @@ async function beginGoogleSignIn(): Promise<void> {
   }
 }
 
+async function beginGoogleAccountLink(): Promise<void> {
+  if (!activeLocalAccount || authPending) return;
+  try {
+    sessionStorage.setItem(LOCAL_GOOGLE_LINK_PENDING_KEY, activeLocalAccount.account_id);
+    lastHandledAuthUserId = null;
+    setAuthPending(true);
+    await signInWithGoogle();
+  } catch (error) {
+    clearPendingGoogleLink();
+    setAuthPending(false);
+    showToast(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
 function exitAccount(): void {
-  if (!identity) return;
+  if (!hasAccount()) return;
   $("#account-menu").removeAttribute("open");
   $("#signout-dialog").showModal();
 }
@@ -1952,7 +2136,7 @@ async function confirmSignOut(): Promise<void> {
   const previousLabel = confirmButton.textContent ?? "Yes, sign out";
   confirmButton.disabled = true;
   confirmButton.textContent = "Signing out…";
-  const needsSync = identity !== null && (syncTimer !== undefined || syncStatus !== "synced" || syncInFlight !== null);
+  const needsSync = hasAccount() && (syncTimer !== undefined || syncStatus !== "synced" || syncInFlight !== null);
   window.clearTimeout(syncTimer);
   syncTimer = undefined;
   try {
@@ -1961,18 +2145,11 @@ async function confirmSignOut(): Promise<void> {
       else await syncWorkspace();
       if (syncStatus === "error") throw new Error("Your latest changes could not be synced. Resolve the sync issue and try again.");
     }
-    const previousWorkspace = workspace;
+    if (supabase) await signOut();
+    if (activeLocalAccount) await revokeLocalAccountSession(activeLocalAccount.session_token);
     clearLocalWorkspace();
-    try {
-      await signOut();
-    } catch (signOutError) {
-      try {
-        saveLocalWorkspace(previousWorkspace);
-      } catch (restoreError) {
-        throw new Error(`Sign-out failed (${String(signOutError)}), and the local workspace could not be restored (${String(restoreError)}).`);
-      }
-      throw signOutError;
-    }
+    clearLocalAccountSession();
+    clearPendingGoogleLink();
     identity = null;
     workspaceReady = false;
     authPending = false;
@@ -2011,7 +2188,14 @@ async function resetWorkspaceData(): Promise<void> {
   try {
     if (syncInFlight) await syncInFlight;
     const emptyWorkspace = createEmptyWorkspace();
-    if (identity) await replaceSyncedWorkspace(emptyWorkspace, identity);
+    if (activeLocalAccount) {
+      if (identity && activeLocalAccount.linked_google_user_id === identity.id) {
+        await replaceSyncedWorkspace(emptyWorkspace, identity);
+      }
+      await replaceLocalAccountWorkspace(emptyWorkspace, activeLocalAccount.session_token);
+    } else if (identity) {
+      await replaceSyncedWorkspace(emptyWorkspace, identity);
+    }
     workspace = emptyWorkspace;
     if (!persistWorkspace()) throw new Error("The empty workspace could not be saved in this browser.");
     setSyncStatus("synced");
@@ -2236,7 +2420,7 @@ function updateAccountActions(): void {
   }));
   $("#account-auth-action").addEventListener("click", () => {
     $("#account-menu").removeAttribute("open");
-    if (identity) exitAccount();
+    if (hasAccount()) exitAccount();
     else openAuthDialog("signin");
   });
   $("#sign-out-action").addEventListener("click", () => void exitAccount());
@@ -2270,12 +2454,12 @@ function bindEvents(): void {
   });
   $$<HTMLElement>("[data-go-landing]").forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault();
-    if (!identity) setScreen("landing");
+    if (!hasAccount()) setScreen("landing");
     else if (isConfigured()) setScreen("workspace");
     else exitAccount();
   }));
   $("#setup-exit").addEventListener("click", () => {
-    if (!identity) setScreen("landing");
+    if (!hasAccount()) setScreen("landing");
     else if (isConfigured()) setScreen("workspace");
     else exitAccount();
   });
@@ -2313,7 +2497,8 @@ function bindEvents(): void {
   }));
   $("[role=tablist]").addEventListener("keydown", (event) => handleSettingsTabKeydown(event as KeyboardEvent));
   $("#settings-account-action").addEventListener("click", () => {
-    if (identity) void exitAccount();
+    if (activeLocalAccount) void beginGoogleAccountLink();
+    else if (identity) void exitAccount();
     else openAuthDialog("signin");
   });
   $("#settings-sign-out").addEventListener("click", () => void exitAccount());
@@ -2419,28 +2604,46 @@ function bindEvents(): void {
   updateAccountActions();
 }
 
-function routeInitial(): void {
+async function routeInitial(): Promise<void> {
   if (!companies || companies.length === 0) throw new Error("The MOA directory data could not be loaded.");
   populateCompanyFilters("setup");
   populateCompanyFilters("workspace");
-  renderAccount();
   renderLandingPreview();
   applyTheme();
   if (!supabase) $("#supabase-config-note").textContent = supabaseConfigError ?? "";
   else $("#supabase-config-note").textContent = "";
   if (supabase) {
+    try {
+      activeLocalAccount = readLocalAccountSession();
+    } catch (error) {
+      localStorage.removeItem(LOCAL_ACCOUNT_SESSION_KEY);
+      showToast(`Saved local account session could not be read: ${error instanceof Error ? error.message : String(error)}`, true);
+    }
+    if (activeLocalAccount) {
+      try {
+        workspace = await synchronizeLocalAccountWorkspace(workspace, activeLocalAccount.session_token);
+        workspaceReady = true;
+        setSyncStatus("synced");
+      } catch (error) {
+        workspaceReady = false;
+        setSyncStatus("error");
+        showToast(`Could not restore your username workspace: ${error instanceof Error ? error.message : String(error)}`, true);
+      }
+    } else {
+      renderAccount();
+    }
     supabase.auth.onAuthStateChange((_event, session) => {
       window.setTimeout(() => void handleAuthSession(session), 0);
     });
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        showToast(`Could not restore your sign-in: ${error.message}`, true);
-        routeForCurrentState();
-      } else {
-        void handleAuthSession(data.session);
-      }
-    });
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      showToast(`Could not restore your sign-in: ${error.message}`, true);
+      routeForCurrentState();
+    } else {
+      await handleAuthSession(data.session);
+    }
   } else {
+    renderAccount();
     routeForCurrentState();
   }
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -2451,7 +2654,7 @@ function routeInitial(): void {
 function init(): void {
   workspace = createEmptyWorkspace();
   bindEvents();
-  routeInitial();
+  void routeInitial();
   window.setInterval(() => {
     if (activeShift()) {
       renderClock();
