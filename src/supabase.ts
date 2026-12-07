@@ -51,19 +51,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function localAccountSessionFrom(value: unknown): LocalAccountSession {
-  if (!isRecord(value) ||
-    typeof value.account_id !== "string" ||
-    typeof value.username !== "string" ||
-    typeof value.session_token !== "string" ||
-    (value.linked_google_email !== null && typeof value.linked_google_email !== "string") ||
-    (value.linked_google_user_id !== null && typeof value.linked_google_user_id !== "string")) {
+  if (!isRecord(value)) {
     throw new Error("Supabase returned an invalid local account session.");
   }
+
+  const accountId = value.account_id ?? value.id;
+  const linkedGoogleEmail = value.linked_google_email ?? null;
+  const linkedGoogleUserId = value.linked_google_user_id ?? null;
+  if (typeof accountId !== "string" ||
+    typeof value.username !== "string" ||
+    (value.account_id !== undefined && value.id !== undefined && value.account_id !== value.id) ||
+    (linkedGoogleEmail !== null && typeof linkedGoogleEmail !== "string") ||
+    (linkedGoogleUserId !== null && typeof linkedGoogleUserId !== "string")) {
+    throw new Error("Supabase returned an invalid local account session.");
+  }
+  if (typeof value.session_token !== "string" || value.session_token.length === 0) {
+    throw new Error("Supabase did not return a server-issued local account session token.");
+  }
+
   return {
-    account_id: value.account_id,
+    account_id: accountId,
     username: value.username,
-    linked_google_email: value.linked_google_email,
-    linked_google_user_id: value.linked_google_user_id,
+    linked_google_email: linkedGoogleEmail,
+    linked_google_user_id: linkedGoogleUserId,
     session_token: value.session_token,
   };
 }
