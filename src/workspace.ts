@@ -67,8 +67,11 @@ export function normalizeProfile(value: unknown): UserProfile {
     workMode: String(legacy.workMode ?? "on-site"),
     targetHours: Number(legacy.targetHours) > 0 ? Number(legacy.targetHours) : defaults.targetHours,
     defaultBreakMins: Number.isFinite(defaultBreakMins) && defaultBreakMins >= 0 ? defaultBreakMins : defaults.defaultBreakMins,
+    deductLunchBreak: legacy.deductLunchBreak === undefined
+      ? defaults.deductLunchBreak
+      : legacy.deductLunchBreak === true,
     workDays: decodeList<number>(legacy.workDays, defaults.workDays).filter((day) => Number.isInteger(day) && day >= 1 && day <= 7),
-    shiftStart: String(legacy.shiftStart ?? "09:00"),
+    shiftStart: String(legacy.shiftStart ?? "08:00"),
     shiftEnd: String(legacy.shiftEnd ?? "17:00"),
     targetStartDate: typeof legacy.targetStartDate === "string" ? legacy.targetStartDate : null,
     accentColor: typeof legacy.accentColor === "number" ? legacy.accentColor : defaults.accentColor,

@@ -154,8 +154,28 @@ a { color: inherit; text-decoration: none; }
 #auth-google-sign-in { display: flex; align-items: center; justify-content: center; gap: .625rem; text-align: center; }
 .plus { font-size: 18px; font-weight: 400; }
 
-.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
 .stat-card { min-width: 0; padding: 17px 18px 15px; border: 1px solid #e8ede8; border-radius: 15px; background: #fff; box-shadow: var(--shadow); }
+.stat-card.flip-card { padding: 0; perspective: 1000px; cursor: pointer; }
+.flip-card-inner { display: grid; min-height: 122px; transform-style: preserve-3d; transition: transform .62s cubic-bezier(.2,.72,.2,1); }
+.flip-card.is-flipped .flip-card-inner { transform: rotateY(180deg); }
+.flip-card-face { grid-area: 1 / 1; min-width: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-card-front { display: flex; flex-direction: column; justify-content: space-between; padding: 17px 18px 15px; }
+.flip-card-back { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 15px 18px; border-radius: inherit; background: var(--surface); color: var(--ink); transform: rotateY(180deg); }
+.stat-card-primary .flip-card-back { background: color-mix(in srgb, var(--green) 92%, #14201b); color: #fff; }
+.flip-card-back-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; font-weight: 700; }
+.stat-card-primary .flip-card-back-heading { color: rgb(255 255 255 / 78%); }
+.flip-hint { display: grid; width: 23px; height: 23px; flex: 0 0 23px; place-items: center; padding: 0; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 7px; background: color-mix(in srgb, currentColor 6%, transparent); color: var(--green); cursor: pointer; font-size: 13px; line-height: 1; }
+.stat-card-primary .flip-hint { color: #fff; }
+.flip-detail-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 9px; }
+.flip-detail-stat strong { color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-card-primary .flip-detail-stat, .stat-card-primary .flip-detail-stat strong { color: #fff; }
+.flip-finish-date { color: var(--muted); font-size: 8px; line-height: 1.4; }
+.stat-card-primary .flip-finish-date { color: rgb(255 255 255 / 78%); }
+.highlight-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.highlight-tag { max-width: 100%; overflow: hidden; padding: 4px 7px; border-radius: 20px; background: var(--brand-soft); color: var(--green); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.highlight-tags-empty { color: var(--muted); font-size: 9px; }
+.quick-log-entry { min-height: 29px; align-self: flex-start; padding: 0 9px; font-size: 9px; }
 .stat-card-primary { border-color: var(--green); background: var(--green); color: #fff; }
 .stat-top { display: flex; align-items: center; justify-content: space-between; color: #88948e; font-size: 11px; font-weight: 500; }
 .stat-card-primary .stat-top { color: rgb(255 255 255 / 78%); }
@@ -211,6 +231,18 @@ a { color: inherit; text-decoration: none; }
 .clock-action > span:first-child { font-size: 15px; }
 .clock-note { margin: 12px 0 0; color: #97a39d; font-size: 9px; }
 .clock-note.active-note { color: #557a6c; }
+.shift-timeline { margin-top: 17px; }
+.shift-timeline-track { position: relative; display: grid; height: 25px; grid-template-columns: 4fr 1fr 4fr; gap: 2px; }
+.timeline-block { display: grid; min-width: 0; place-items: center; border-radius: 6px; color: var(--green); font-size: 8px; font-weight: 700; }
+.timeline-morning, .timeline-afternoon { background: color-mix(in srgb, var(--green) 15%, var(--surface)); }
+.timeline-lunch { background: color-mix(in srgb, var(--brand-secondary) 22%, var(--surface)); color: var(--brand-secondary-ink); }
+.timeline-progress-marker { position: absolute; z-index: 1; top: -4px; bottom: -4px; left: 0; width: 2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 80%, transparent); transition: left .5s linear; }
+.timeline-progress-marker::before { position: absolute; top: -2px; left: -3px; width: 8px; height: 8px; border: 2px solid var(--surface); border-radius: 50%; background: var(--green); content: ""; }
+.shift-timeline-labels { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px; margin-top: 6px; color: var(--muted); font-size: 8px; }
+.shift-timeline-labels span:last-child { text-align: right; }
+.lunch-deduction-option { margin-top: 16px; }
+.lunch-deduction-option .shift-reminder-copy { max-width: 620px; }
+.lunch-deduction-option .shift-reminder-copy p { max-width: 600px; }
 
 .task-list { display: grid; gap: 8px; margin-top: 16px; }
 .task-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 13px; border: 1px solid #edf1ed; border-radius: 12px; background: #fcfdfc; }
@@ -610,6 +642,20 @@ td { padding: 11px 8px; border-bottom: 1px solid #f0f2f0; color: #59665f; font-s
 .pace-chart-dot { fill: var(--surface); stroke: var(--green); stroke-width: 3; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--green) 55%, transparent)); transition: cx .35s ease, cy .35s ease; }
 .pace-summary { min-height: 30px; margin: 7px 0 0; color: var(--muted); font-size: 9px; line-height: 1.6; }
 .panel.passport-card { position: relative; overflow: hidden; background: linear-gradient(140deg, var(--surface), color-mix(in srgb, var(--green) 5%, var(--surface))); transform: perspective(800px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transform-style: preserve-3d; transition: transform .18s ease-out; }
+.passport-card.flip-card { padding: 0; }
+.flip-card:focus-visible { outline: 3px solid color-mix(in srgb, var(--green) 42%, transparent); outline-offset: 3px; }
+.passport-card .flip-card-inner { min-height: 340px; }
+.passport-front, .passport-id-back { padding: 20px 21px; }
+.passport-id-back { justify-content: flex-start; gap: 12px; }
+.passport-id-top { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
+.passport-id-top > div { min-width: 0; flex: 1; }
+.passport-id-top .eyebrow { margin: 0 0 3px; color: var(--muted); font-size: 7px; letter-spacing: .8px; }
+.passport-id-top h2 { margin: 0; color: var(--ink); font-size: 12px; }
+.passport-id-row { display: grid; grid-template-columns: minmax(74px, .75fr) minmax(0, 1.25fr); gap: 9px; padding-bottom: 7px; border-bottom: 1px solid var(--line); font-size: 8px; }
+.passport-id-row span, .passport-id-footer span { color: var(--muted); }
+.passport-id-row strong, .passport-id-footer strong { overflow-wrap: anywhere; color: var(--ink); text-align: right; }
+.passport-id-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 5px; color: var(--green); font-size: 9px; }
+.passport-id-footer strong { color: var(--green); font-size: 10px; }
 .passport-card::before { position: absolute; inset: -60% -30%; background: linear-gradient(108deg, transparent 38%, rgb(255 255 255 / 28%) 48%, transparent 58%); content: ""; opacity: 0; pointer-events: none; transform: translateX(-45%) rotate(8deg); transition: opacity .25s ease, transform .7s ease; }
 .passport-card:hover::before { opacity: 1; transform: translateX(45%) rotate(8deg); }
 .passport-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -716,6 +762,24 @@ td { padding: 11px 8px; border-bottom: 1px solid #f0f2f0; color: #59665f; font-s
   .shift-vibes { align-items: flex-start; flex-direction: column; gap: 6px; }
   .passport-stamps { gap: 5px; }
   .passport-stamp { min-height: 70px; }
+}
+
+@media (max-width: 640px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; grid-auto-rows: minmax(122px, 1fr); gap: 9px; padding: 0 1px; }
+  .stats-grid > .stat-card:nth-child(3) { grid-column: 1 / -1; }
+  .flip-card-inner { min-height: 122px; }
+  .flip-card-front { padding: 13px 12px 12px; }
+  .flip-card-back { gap: 8px; padding: 12px; }
+  .stat-card .stat-top { flex-wrap: wrap; }
+  .stat-card .stat-top > span:first-child { margin-right: auto; }
+  .stat-card .flip-hint { width: 21px; height: 21px; flex-basis: 21px; }
+  .stat-card .stat-value { font-size: 23px; }
+  .flip-detail-stat { font-size: 8px; }
+  .flip-detail-stat strong { font-size: 10px; }
+  .flip-finish-date { font-size: 7px; }
+  .passport-card .flip-card-inner { min-height: 320px; }
+  .passport-front, .passport-id-back { padding: 16px 14px; }
+  .shift-timeline-labels { font-size: 7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

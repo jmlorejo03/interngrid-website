@@ -36,7 +36,7 @@
             <div class="preview-card-top"><span class="preview-brand-mark">ig</span><span class="soft-badge">YOUR OJT JOURNEY</span></div>
             <p class="preview-welcome">A little progress adds up.</p>
             <div class="landing-goal-control"><span class="preview-small">TRAINING GOAL</span><div class="landing-goal-pills" id="landing-goal-pills"></div></div>
-            <div class="preview-progress-row"><div class="landing-progress-ring" id="landing-progress-ring"><strong id="landing-progress-percent">0%</strong></div><div><span class="preview-small">HOURS COMPLETE</span><strong class="preview-hours"><span id="landing-hours-completed">0.0</span> <small>/ <span id="landing-hours-target">486</span> hrs</small></strong><span class="preview-company" id="landing-shift-preview">09:00 AM – 05:00 PM · 7 net hrs</span></div></div>
+            <div class="preview-progress-row"><div class="landing-progress-ring" id="landing-progress-ring"><strong id="landing-progress-percent">0%</strong></div><div><span class="preview-small">HOURS COMPLETE</span><strong class="preview-hours"><span id="landing-hours-completed">0.0</span> <small>/ <span id="landing-hours-target">486</span> hrs</small></strong><span class="preview-company" id="landing-shift-preview">08:00 AM – 05:00 PM · 8 net hrs</span></div></div>
             <label class="landing-scrubber-label" for="landing-hours-scrubber"><span>Try your progress</span><output id="landing-hours-output" for="landing-hours-scrubber">152 hrs</output></label>
             <input id="landing-hours-scrubber" class="landing-hours-scrubber" type="range" min="0" max="600" step="1" value="152" aria-label="Preview completed OJT hours">
             <div class="landing-milestones" id="landing-milestones" aria-live="polite"></div>
@@ -172,25 +172,48 @@
             </div>
 
             <div class="stats-grid">
-              <article class="stat-card stat-card-primary">
-                <div class="stat-top"><span>Hours completed</span><span class="stat-icon">◷</span></div>
-                <div class="stat-value"><span id="hours-completed">0</span><small>hrs</small></div>
-                <div class="stat-foot"><span class="status-dot"></span><span id="hours-foot">Your journey starts here</span></div>
+              <article class="stat-card stat-card-primary flip-card" data-flip-card tabindex="0" role="group" aria-label="Total hours card. Press Enter or Space to flip." aria-expanded="false">
+                <div class="flip-card-inner">
+                  <div class="flip-card-face flip-card-front">
+                    <div class="stat-top"><span>Total hours</span><span class="stat-icon">◷</span><button class="flip-hint" type="button" data-flip-toggle aria-label="Show total hours details">↻</button></div>
+                    <div class="stat-value"><span id="hours-completed">0</span><small>hrs</small></div>
+                    <div class="stat-foot"><span class="status-dot"></span><span id="hours-foot">Your journey starts here</span></div>
+                  </div>
+                  <div class="flip-card-face flip-card-back">
+                    <div class="flip-card-back-heading"><span>Goal snapshot</span><button class="flip-hint" type="button" data-flip-toggle aria-label="Show total hours summary">↻</button></div>
+                    <div class="flip-detail-stat"><span>Hours remaining</span><strong><span id="hours-remaining">0.0</span> hrs</strong></div>
+                    <div class="flip-detail-stat"><span>Completion</span><strong id="total-hours-completion">0%</strong></div>
+                    <small class="flip-finish-date" id="total-hours-finish-date">Set a schedule to estimate your finish.</small>
+                  </div>
+                </div>
               </article>
-              <article class="stat-card">
-                <div class="stat-top"><span>Hours remaining</span><span class="stat-icon">◎</span></div>
-                <div class="stat-value"><span id="hours-remaining">0.0</span><small>hrs</small></div>
-                <div class="stat-foot muted" id="target-foot">Based on your training goal</div>
+              <article class="stat-card flip-card" data-flip-card tabindex="0" role="group" aria-label="Completed shifts card. Press Enter or Space to flip." aria-expanded="false">
+                <div class="flip-card-inner">
+                  <div class="flip-card-face flip-card-front">
+                    <div class="stat-top"><span>Completed shifts</span><span class="stat-icon">▤</span><button class="flip-hint" type="button" data-flip-toggle aria-label="Show shift details">↻</button></div>
+                    <div class="stat-value"><span id="shifts-count">0</span><small>days</small></div>
+                    <div class="stat-foot muted">Completed work sessions</div>
+                  </div>
+                  <div class="flip-card-face flip-card-back">
+                    <div class="flip-card-back-heading"><span>Shift rhythm</span><button class="flip-hint" type="button" data-flip-toggle aria-label="Show completed shifts summary">↻</button></div>
+                    <div class="flip-detail-stat"><span>Average shift</span><strong><span id="average-hours-per-shift">0.0</span> hrs</strong></div>
+                    <div class="flip-detail-stat"><span>Current workday streak</span><strong><span id="workday-streak">0</span> days</strong></div>
+                  </div>
+                </div>
               </article>
-              <article class="stat-card">
-                <div class="stat-top"><span>Shifts logged</span><span class="stat-icon">▤</span></div>
-                <div class="stat-value"><span id="shifts-count">0</span><small>days</small></div>
-                <div class="stat-foot muted">Completed work sessions</div>
-              </article>
-              <article class="stat-card">
-                <div class="stat-top"><span>Accomplishments</span><span class="stat-icon">✳</span></div>
-                <div class="stat-value"><span id="tasks-count">0</span><small>entries</small></div>
-                <div class="stat-foot muted">Things you have learned and done</div>
+              <article class="stat-card flip-card" data-flip-card tabindex="0" role="group" aria-label="Accomplishments card. Press Enter or Space to flip." aria-expanded="false">
+                <div class="flip-card-inner">
+                  <div class="flip-card-face flip-card-front">
+                    <div class="stat-top"><span>Accomplishments</span><span class="stat-icon">✳</span><button class="flip-hint" type="button" data-flip-toggle aria-label="Show accomplishment highlights">↻</button></div>
+                    <div class="stat-value"><span id="tasks-count">0</span><small>entries</small></div>
+                    <div class="stat-foot muted">Things you have learned and done</div>
+                  </div>
+                  <div class="flip-card-face flip-card-back">
+                    <div class="flip-card-back-heading"><span>Recent highlights</span><button class="flip-hint" type="button" data-flip-toggle aria-label="Show accomplishment summary">↻</button></div>
+                    <div class="highlight-tags" id="accomplishment-highlight-tags"></div>
+                    <button class="button button-primary quick-log-entry" type="button" data-open-task>＋ Log entry</button>
+                  </div>
+                </div>
               </article>
             </div>
 
@@ -228,8 +251,8 @@
                 <article class="panel pace-panel spotlight-card">
                   <div class="panel-heading"><div><p class="eyebrow">A GENTLE WHAT-IF</p><h2>Pace simulator</h2></div><span class="pace-icon" aria-hidden="true">↗</span></div>
                   <div class="pace-controls">
-                    <label class="pace-slider-label" for="pace-hours"><span>Hours / day</span><output id="pace-hours-output" for="pace-hours">7 hrs</output></label>
-                    <input id="pace-hours" type="range" min="1" max="12" step="0.5" value="7">
+                    <label class="pace-slider-label" for="pace-hours"><span>Hours / day</span><output id="pace-hours-output" for="pace-hours">8 hrs</output></label>
+                    <input id="pace-hours" type="range" min="1" max="12" step="0.5" value="8">
                     <label class="pace-slider-label" for="pace-days"><span>Days / week</span><output id="pace-days-output" for="pace-days">5 days</output></label>
                     <input id="pace-days" type="range" min="1" max="7" step="1" value="5">
                   </div>
@@ -268,6 +291,15 @@
                       <span id="clock-button-symbol" aria-hidden="true">↗</span><span id="clock-button-label">Clock in</span>
                     </button>
                   </div>
+                  <div class="shift-timeline" aria-label="Usual shift timeline from 8 AM to 5 PM, with lunch from noon to 1 PM">
+                    <div class="shift-timeline-track">
+                      <span class="timeline-block timeline-morning">Morning</span>
+                      <span class="timeline-block timeline-lunch">Lunch</span>
+                      <span class="timeline-block timeline-afternoon">Afternoon</span>
+                      <i class="timeline-progress-marker" id="shift-timeline-marker" hidden></i>
+                    </div>
+                    <div class="shift-timeline-labels"><span id="shift-timeline-start-label">8:00 AM</span><span id="shift-timeline-lunch-label">12:00–1:00 PM · Lunch</span><span id="shift-timeline-end-label">5:00 PM</span></div>
+                  </div>
                   <div class="clock-live-strip" id="clock-live-strip" hidden>
                     <div class="clock-live-readout"><span class="preview-small">SHIFT TIMER</span><strong id="clock-live-timer">00:00:00</strong></div>
                     <svg class="shift-pulse-wave" viewBox="0 0 180 38" role="img" aria-label="Live shift pulse"><path d="M0 20h35l9-10 12 20 12-15 10 5h20l9-8 12 14 12-18 10 12h39"></path></svg>
@@ -291,10 +323,22 @@
               </div>
 
               <aside class="dashboard-side-column">
-                <article class="panel passport-card spotlight-card">
-                  <div class="passport-header"><div><p class="eyebrow">A RECORD OF YOUR GROWTH</p><h2>Intern passport</h2></div><span class="passport-mark" aria-hidden="true">IG</span></div>
-                  <p class="passport-caption">Collect a stamp for every step you take.</p>
-                  <div class="passport-stamps" id="passport-stamps"></div>
+                <article class="panel passport-card spotlight-card flip-card" data-flip-card tabindex="0" role="group" aria-label="Intern Passport card. Press Enter or Space to view ID details." aria-expanded="false">
+                  <div class="flip-card-inner">
+                    <div class="flip-card-face flip-card-front passport-front">
+                      <div class="passport-header"><div><p class="eyebrow">A RECORD OF YOUR GROWTH</p><h2>Intern passport</h2></div><span class="passport-mark" aria-hidden="true">IG</span><button class="flip-hint" type="button" data-flip-toggle aria-label="View Intern ID details">↻</button></div>
+                      <p class="passport-caption">Collect a stamp for every step you take.</p>
+                      <div class="passport-stamps" id="passport-stamps"></div>
+                    </div>
+                    <div class="flip-card-face flip-card-back passport-id-back">
+                      <div class="passport-id-top"><span class="passport-mark" aria-hidden="true">IG</span><div><p class="eyebrow">INTERNGRID · OJT ID</p><h2>Intern identification</h2></div><button class="flip-hint" type="button" data-flip-toggle aria-label="Return to Intern Passport">↻</button></div>
+                      <div class="passport-id-row"><span>Intern</span><strong id="passport-id-name">Intern</strong></div>
+                      <div class="passport-id-row"><span>Company</span><strong id="passport-id-company">Placement not set</strong></div>
+                      <div class="passport-id-row"><span>Training goal</span><strong id="passport-id-target">486 hours</strong></div>
+                      <div class="passport-id-row"><span>Usual schedule</span><strong id="passport-id-schedule">8:00 AM – 5:00 PM</strong></div>
+                      <div class="passport-id-footer"><span>Stamps collected</span><strong id="passport-id-stamp-count">0 / 6</strong></div>
+                    </div>
+                  </div>
                 </article>
                 <article class="panel placement-card">
                   <div class="placement-icon">⌂</div>
@@ -442,6 +486,10 @@
                     <label class="form-field"><span>Shift ends</span><input id="profile-shift-end" name="shiftEnd" type="time"></label>
                     <label class="form-field"><span>Default work mode</span><select id="profile-work-mode" name="workMode" class="select-control"><option value="on-site">On-site</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option></select></label>
                     <label class="form-field"><span>Default break</span><select id="profile-break" name="defaultBreakMins" class="select-control"></select></label>
+                  </div>
+                  <div class="shift-reminder-option lunch-deduction-option">
+                    <div class="shift-reminder-copy"><strong>Deduct 1 hr lunch break on shifts over 5 hrs</strong><p>When enabled, the default 60-minute lunch is deducted only after a shift passes five hours. Turn this off if your company counts the full 8:00 AM–5:00 PM as nine hours.</p></div>
+                    <label class="switch-control" aria-label="Deduct one hour lunch break on shifts over five hours"><input id="profile-lunch-deduction" type="checkbox"><span></span></label>
                   </div>
                   <div class="settings-block"><span class="sub-label">WORK-DAY PRESETS & DAYS</span><div class="quick-chips" id="settings-workday-presets"></div><div class="weekday-toggle-row" id="settings-weekday-toggles"></div></div>
                   <div class="settings-inline-block">

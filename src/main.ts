@@ -95,7 +95,7 @@ let landingTargetHours = 486;
 let landingUses24Hour = false;
 let landingHoursDone = 152;
 let landingAccent: number = ACCENTS[0].value;
-let paceHoursPerDay = 7;
+let paceHoursPerDay = 8;
 let paceDaysPerWeek = 5;
 let pendingTaskPhoto: string | null = null;
 let reminderPermissionNoticeShiftId: string | null = null;
@@ -225,12 +225,17 @@ const elapsedShiftMinutes = (shift: ShiftLog, now = Date.now()): number => {
   const end = shift.status === "active" ? now : (parseDateTime(shift.timeOut)?.getTime() ?? start);
   return Math.max(0, Math.floor((end - start) / 60_000));
 };
-const deductedBreakMinutes = (shift: ShiftLog, now = Date.now()): number =>
-  Math.min(Math.max(0, shift.breakMins), elapsedShiftMinutes(shift, now));
+const deductedBreakMinutes = (shift: ShiftLog, now = Date.now()): number => {
+  const elapsed = elapsedShiftMinutes(shift, now);
+  if (shift.autoLunchDeduction && elapsed <= 5 * 60) return 0;
+  return Math.min(Math.max(0, shift.breakMins), elapsed);
+};
 const netShiftMinutes = (shift: ShiftLog, now = Date.now()): number => {
   const elapsed = elapsedShiftMinutes(shift, now);
-  return Math.max(0, elapsed - Math.min(Math.max(0, shift.breakMins), elapsed));
+  return Math.max(0, elapsed - deductedBreakMinutes(shift, now));
 };
+const loggedBreakMinutes = (shift: ShiftLog): number =>
+  shift.autoLunchDeduction ? deductedBreakMinutes(shift) : shift.breakMins;
 const renderedMinutes = (): number => workspace.shifts.reduce((total, shift) => {
   return total + (shift.status === "completed" ? shift.netMinutes : netShiftMinutes(shift));
 }, 0);
@@ -693,6 +698,7 @@ function renderDashboard(): void {
   const target = Math.max(60, workspace.profile.targetHours * 60);
   const percent = Math.min(100, Math.round(total / target * 100));
   const finished = workspace.shifts.filter((shift) => shift.status === "completed");
+  const completedMinutes = finished.reduce((sum, shift) => sum + shift.netMinutes, 0);
   const todaysTasks = workspace.tasks.filter((task) => localDateKey(new Date(task.createdAt)) === todayDateKey());
   const company = workspace.profile.companyName.trim();
   const firstName = greetingName(workspace.profile.fullName);
@@ -701,10 +707,22 @@ function renderDashboard(): void {
   $("#welcome-copy").textContent = company ? `Your time at ${company}, all in one place.` : "Your OJT hours and daily wins, all in one place.";
   $("#hours-completed").textContent = formatHours(total);
   $("#hours-remaining").textContent = formatHours(Math.max(0, target - total));
+  $("#total-hours-completion").textContent = `${percent}%`;
+  $("#total-hours-finish-date").textContent = total >= target
+    ? "OJT goal complete — well done!"
+    : estimatedFinishDate(target - total) ?? "Set workdays and a shift schedule to estimate.";
   $("#shifts-count").textContent = String(finished.length);
+  $("#average-hours-per-shift").textContent = formatHours(finished.length ? completedMinutes / finished.length : 0);
+  $("#workday-streak").textContent = String(currentWorkdayStreak());
   $("#tasks-count").textContent = String(workspace.tasks.length);
   $("#hours-foot").textContent = total ? `${formatHours(total)} hours toward your goal` : "Your journey starts here";
-  $("#target-foot").textContent = `of ${workspace.profile.targetHours} required hours`;
+  const recentTags = [...new Set([...workspace.tasks]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((task) => task.categoryTag.trim())
+    .filter(Boolean))].slice(0, 3);
+  $("#accomplishment-highlight-tags").innerHTML = recentTags.length
+    ? recentTags.map((tag) => `<span class="highlight-tag">${escapeHtml(tag)}</span>`).join("")
+    : `<span class="highlight-tags-empty">Your highlights will appear here.</span>`;
   $("#completion-badge").textContent = `${percent}% complete`;
   $("#progress-percent").textContent = `${percent}%`;
   $("#progress-ring").style.background = `conic-gradient(var(--green) ${percent}%, var(--progress-track) ${percent}% 100%)`;
@@ -730,6 +748,19 @@ function renderDashboard(): void {
   renderJourney(percent);
   renderPace(total, target);
   renderPassport(total, percent);
+  $("#passport-id-name").textContent = workspace.profile.fullName.trim() || "Intern";
+  $("#passport-id-company").textContent = company || "Placement not set";
+  $("#passport-id-target").textContent = `${workspace.profile.targetHours} hours`;
+  $("#passport-id-schedule").textContent = `${formatClockValue(workspace.profile.shiftStart, workspace.profile.use24HourFormat)} – ${formatClockValue(workspace.profile.shiftEnd, workspace.profile.use24HourFormat)}`;
+  const stampCount = [
+    workspace.shifts.length > 0,
+    workspace.shifts.some((shift) => (parseDateTime(shift.timeIn)?.getHours() ?? 24) < 8),
+    total >= 6000,
+    percent >= 50,
+    longestWorkdayStreak() >= 5,
+    percent >= 100,
+  ].filter(Boolean).length;
+  $("#passport-id-stamp-count").textContent = `${stampCount} / 6`;
 }
 
 function emptyIllustration(kind: "shifts" | "accomplishments" | "dtr"): string {
@@ -771,7 +802,10 @@ function renderPace(totalMinutes: number, targetMinutes: number): void {
   $("#pace-hours-output").textContent = `${paceHoursPerDay} hrs`;
   $("#pace-days-output").textContent = `${paceDaysPerWeek} ${paceDaysPerWeek === 1 ? "day" : "days"}`;
 
-  const baselineHours = scheduledDailyTargetMinutes(workspace.profile.defaultBreakMins) / 60;
+  const baselineHours = scheduledDailyTargetMinutes(
+    workspace.profile.deductLunchBreak ? 60 : defaultShiftBreakMinutes(),
+    workspace.profile.deductLunchBreak,
+  ) / 60;
   const baselineDaysPerWeek = Math.max(1, workspace.profile.workDays.length);
   const baselineWeeks = baselineHours > 0
     ? Math.ceil(Math.ceil(remaining / (baselineHours * 60)) / baselineDaysPerWeek)
@@ -802,25 +836,12 @@ function renderPace(totalMinutes: number, targetMinutes: number): void {
 
 function renderPassport(totalMinutes: number, percent: number): void {
   const shifts = workspace.shifts;
-  const shiftDates = [...new Set(shifts.map((shift) => shift.date))].sort();
-  let longestStreak = 0;
-  let currentStreak = 0;
-  let previousDate: Date | null = null;
-  for (const dateKey of shiftDates) {
-    const date = parseLocalDate(dateKey);
-    if (!date) continue;
-    currentStreak = previousDate && (date.getTime() - previousDate.getTime()) / 86_400_000 === 1
-      ? currentStreak + 1
-      : 1;
-    longestStreak = Math.max(longestStreak, currentStreak);
-    previousDate = date;
-  }
   const stamps = [
     { title: "First Shift", unlocked: shifts.length > 0, shape: "first" },
     { title: "Early Bird", unlocked: shifts.some((shift) => (parseDateTime(shift.timeIn)?.getHours() ?? 24) < 8), shape: "bird" },
     { title: "100h Club", unlocked: totalMinutes >= 6000, shape: "hundred" },
     { title: "Halfway Hero", unlocked: percent >= 50, shape: "half" },
-    { title: "5-Day Streak", unlocked: longestStreak >= 5, shape: "streak" },
+    { title: "5-Day Streak", unlocked: longestWorkdayStreak() >= 5, shape: "streak" },
     { title: "OJT Finisher", unlocked: percent >= 100, shape: "finish" },
   ];
   const stampMarkup = stamps.map((stamp) => {
@@ -840,8 +861,9 @@ function taskMarkup(task: TaskEntry): string {
 
 function renderClock(): void {
   const shift = activeShift();
-  $("#break-select").innerHTML = breakOptionsMarkup(shift?.breakMins ?? workspace.profile.defaultBreakMins);
-  $("#break-select").value = String(shift?.breakMins ?? workspace.profile.defaultBreakMins);
+  const defaultBreak = defaultShiftBreakMinutes();
+  $("#break-select").innerHTML = breakOptionsMarkup(shift?.breakMins ?? defaultBreak);
+  $("#break-select").value = String(shift?.breakMins ?? defaultBreak);
   $("#work-mode").value = normalizedWorkMode(shift?.workMode ?? workspace.profile.workMode);
   $("#live-pill").classList.toggle("is-live", Boolean(shift));
   $("#live-pill").innerHTML = shift ? "<i></i> In progress" : "<i></i> Ready";
@@ -857,19 +879,119 @@ function renderClock(): void {
     .filter((entry) => entry.date === todayDateKey())
     .reduce((sum, entry) => sum + (entry.status === "active" ? netShiftMinutes(entry) : entry.netMinutes), 0);
   $("#clock-hours-today").textContent = formatHours(earnedToday);
+  const timelineMarker = $<HTMLElement>("#shift-timeline-marker");
+  timelineMarker.hidden = !shift;
+  const timelineStart = clockMinutes(workspace.profile.shiftStart);
+  const timelineEnd = clockMinutes(workspace.profile.shiftEnd);
+  const lunchStart = Math.max(timelineStart, 12 * 60);
+  const lunchEnd = Math.min(timelineEnd, 13 * 60);
+  const morningMinutes = Math.max(0, lunchStart - timelineStart);
+  const lunchMinutes = Math.max(0, lunchEnd - lunchStart);
+  const afternoonMinutes = Math.max(0, timelineEnd - Math.max(timelineStart, 13 * 60));
+  const lunchBlock = $<HTMLElement>(".timeline-lunch");
+  lunchBlock.hidden = lunchMinutes === 0;
+  const lunchLabel = $<HTMLElement>("#shift-timeline-lunch-label");
+  lunchLabel.hidden = lunchMinutes === 0;
+  $<HTMLElement>(".shift-timeline-track").style.gridTemplateColumns = lunchMinutes
+    ? `${morningMinutes}fr ${lunchMinutes}fr ${afternoonMinutes}fr`
+    : `${Math.max(1, morningMinutes)}fr ${Math.max(1, afternoonMinutes)}fr`;
+  $("#shift-timeline-start-label").textContent = formatClockValue(workspace.profile.shiftStart, workspace.profile.use24HourFormat);
+  $("#shift-timeline-end-label").textContent = formatClockValue(workspace.profile.shiftEnd, workspace.profile.use24HourFormat);
+  lunchLabel.textContent = `${formatClockValue("12:00", workspace.profile.use24HourFormat)}–${formatClockValue("13:00", workspace.profile.use24HourFormat)} · Lunch`;
+  $(".shift-timeline").setAttribute(
+    "aria-label",
+    `Usual shift timeline from ${formatClockValue(workspace.profile.shiftStart, workspace.profile.use24HourFormat)} to ${formatClockValue(workspace.profile.shiftEnd, workspace.profile.use24HourFormat)}${lunchMinutes ? ", with lunch from noon to one PM" : ""}`,
+  );
+  if (shift) {
+    const now = new Date();
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const progress = Math.min(100, Math.max(0, (minutes - timelineStart) / Math.max(1, timelineEnd - timelineStart) * 100));
+    timelineMarker.style.left = `${progress}%`;
+    timelineMarker.setAttribute("aria-label", `Current time ${formatTime(now.toISOString())}`);
+  }
   $$<HTMLButtonElement>("[data-shift-vibe]").forEach((button) => {
     const selected = Boolean(shift && button.dataset.shiftVibe === shift.vibe);
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
-  $("#clock-note").textContent = shift ? `Clocked in at ${formatTime(shift.timeIn)} · ${workModeLabel(shift.workMode)}` : "Your break time is deducted from the shift total.";
+  $("#clock-note").textContent = shift
+    ? `Clocked in at ${formatTime(shift.timeIn)} · ${workModeLabel(shift.workMode)}`
+    : workspace.profile.deductLunchBreak
+      ? "The default 1-hour lunch is deducted after shifts pass 5 hours."
+      : "No default lunch deduction. Choose a break above if needed.";
   $("#clock-note").classList.toggle("active-note", Boolean(shift));
   if (shift) maybeSendDailyTargetReminder(shift);
 }
 
-function scheduledDailyTargetMinutes(breakMins: number): number {
+function defaultShiftBreakMinutes(): number {
+  return workspace.profile.deductLunchBreak
+    ? 60
+    : workspace.profile.defaultBreakMins === 60 ? 0 : workspace.profile.defaultBreakMins;
+}
+
+function scheduledDailyTargetMinutes(breakMins: number, autoLunchDeduction = false): number {
   const scheduledMinutes = clockMinutes(workspace.profile.shiftEnd) - clockMinutes(workspace.profile.shiftStart);
-  return Math.max(0, scheduledMinutes - Math.max(0, breakMins));
+  const effectiveBreak = autoLunchDeduction && scheduledMinutes <= 5 * 60 ? 0 : breakMins;
+  return Math.max(0, scheduledMinutes - Math.max(0, effectiveBreak));
+}
+
+function estimatedFinishDate(remainingMinutes: number): string | null {
+  const dailyMinutes = scheduledDailyTargetMinutes(
+    workspace.profile.deductLunchBreak ? 60 : defaultShiftBreakMinutes(),
+    workspace.profile.deductLunchBreak,
+  );
+  if (dailyMinutes <= 0 || !workspace.profile.workDays.length) return null;
+  let remaining = remainingMinutes;
+  const date = parseLocalDate(todayDateKey());
+  if (!date) return null;
+  for (let offset = 0; offset < 36_500; offset += 1) {
+    const weekday = date.getDay() || 7;
+    if (workspace.profile.workDays.includes(weekday)) {
+      remaining -= dailyMinutes;
+      if (remaining <= 0) {
+        return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date);
+      }
+    }
+    date.setDate(date.getDate() + 1);
+  }
+  return null;
+}
+
+function currentWorkdayStreak(): number {
+  const loggedDates = new Set(workspace.shifts.map((shift) => shift.date));
+  const date = parseLocalDate(todayDateKey());
+  if (!date) return 0;
+  const todayIsWorkday = workspace.profile.workDays.includes(date.getDay() || 7);
+  if (todayIsWorkday && !loggedDates.has(todayDateKey())) date.setDate(date.getDate() - 1);
+  let streak = 0;
+  for (let checked = 0; checked < 366; checked += 1) {
+    if (workspace.profile.workDays.includes(date.getDay() || 7)) {
+      if (!loggedDates.has(localDateKey(date))) break;
+      streak += 1;
+    }
+    date.setDate(date.getDate() - 1);
+  }
+  return streak;
+}
+
+function longestWorkdayStreak(): number {
+  const loggedDates = new Set(workspace.shifts.map((shift) => shift.date));
+  const dates = [...loggedDates].sort();
+  const firstDate = dates[0] ? parseLocalDate(dates[0]) : null;
+  const lastDate = dates[dates.length - 1] ? parseLocalDate(dates[dates.length - 1]!) : null;
+  if (!firstDate || !lastDate) return 0;
+  let longest = 0;
+  let streak = 0;
+  for (const date = new Date(firstDate); date <= lastDate; date.setDate(date.getDate() + 1)) {
+    if (!workspace.profile.workDays.includes(date.getDay() || 7)) continue;
+    if (loggedDates.has(localDateKey(date))) {
+      streak += 1;
+      longest = Math.max(longest, streak);
+    } else {
+      streak = 0;
+    }
+  }
+  return longest;
 }
 
 function maybeSendDailyTargetReminder(shift: ShiftLog): void {
@@ -883,7 +1005,7 @@ function maybeSendDailyTargetReminder(shift: ShiftLog): void {
     }
     return;
   }
-  const targetMinutes = scheduledDailyTargetMinutes(shift.breakMins);
+  const targetMinutes = scheduledDailyTargetMinutes(shift.breakMins, shift.autoLunchDeduction);
   if (targetMinutes <= 0 || netShiftMinutes(shift) < targetMinutes) return;
   const notificationTime = new Date().toISOString();
   try {
@@ -1057,7 +1179,7 @@ function renderHistory(): void {
   $("#history-shifts-badge").textContent = `${shifts.length} ${shifts.length === 1 ? "shift" : "shifts"}`;
   $("#history-shifts").innerHTML = shifts.length ? shifts.map((shift) => {
     const ongoing = shift.status === "active";
-    return `<div class="history-row"><span class="history-row-icon">${ongoing ? "◷" : "✓"}</span><div class="history-row-copy"><strong>${escapeHtml(formatDate(shift.date))}${ongoing ? " · In progress" : ""}</strong><small>${escapeHtml(formatTime(shift.timeIn))} – ${ongoing ? "Now" : escapeHtml(formatTime(shift.timeOut))} · ${shift.breakMins} min break · ${workModeLabel(shift.workMode)}${shift.vibe ? ` · ${escapeHtml(shift.vibe)}` : ""}</small></div><span class="hours-tag">${durationLabel(ongoing ? netShiftMinutes(shift) : shift.netMinutes)}</span>${ongoing ? "" : `<div class="entry-actions"><button type="button" class="entry-action" data-edit-shift="${escapeHtml(shift.syncId)}" aria-label="Edit shift">Edit</button><button type="button" class="entry-action entry-action-remove" data-delete-shift="${escapeHtml(shift.syncId)}" aria-label="Delete shift">Delete</button></div>`}</div>`;
+    return `<div class="history-row"><span class="history-row-icon">${ongoing ? "◷" : "✓"}</span><div class="history-row-copy"><strong>${escapeHtml(formatDate(shift.date))}${ongoing ? " · In progress" : ""}</strong><small>${escapeHtml(formatTime(shift.timeIn))} – ${ongoing ? "Now" : escapeHtml(formatTime(shift.timeOut))} · ${ongoing ? deductedBreakMinutes(shift) : loggedBreakMinutes(shift)} min break · ${workModeLabel(shift.workMode)}${shift.vibe ? ` · ${escapeHtml(shift.vibe)}` : ""}</small></div><span class="hours-tag">${durationLabel(ongoing ? netShiftMinutes(shift) : shift.netMinutes)}</span>${ongoing ? "" : `<div class="entry-actions"><button type="button" class="entry-action" data-edit-shift="${escapeHtml(shift.syncId)}" aria-label="Edit shift">Edit</button><button type="button" class="entry-action entry-action-remove" data-delete-shift="${escapeHtml(shift.syncId)}" aria-label="Delete shift">Delete</button></div>`}</div>`;
   }).join("") : `<div class="empty-state">${emptyIllustration("shifts")}<strong>No shifts recorded yet.</strong><p>Clock in from your overview, or log a past shift.</p></div>`;
   $("#history-tasks").innerHTML = tasks.length ? tasks.map((task) => `<div class="history-row"><span class="history-row-icon">✳</span><div class="history-row-copy"><strong>${escapeHtml(task.description)}</strong><small>${escapeHtml(formatDate(task.createdAt))} · ${escapeHtml(task.categoryTag)}</small></div>${task.photoDataUrl ? `<button type="button" class="task-photo-thumb" data-view-photo="${escapeHtml(task.syncId)}" aria-label="View accomplishment photo"><img src="${escapeHtml(task.photoDataUrl)}" alt=""></button>` : ""}<div class="entry-actions"><button type="button" class="entry-action" data-edit-task="${escapeHtml(task.syncId)}" aria-label="Edit accomplishment">Edit</button><button type="button" class="entry-action entry-action-remove" data-delete-task="${escapeHtml(task.syncId)}" aria-label="Delete accomplishment">Delete</button></div></div>`).join("") : `<div class="empty-state">${emptyIllustration("accomplishments")}<strong>No accomplishments yet.</strong><p>Add a note about work you have done or a skill you have learned.</p></div>`;
 }
@@ -1259,6 +1381,7 @@ function renderSettings(): void {
   renderAccentSwatches("profile-accent-swatches");
   $("#profile-break").innerHTML = breakOptionsMarkup(profile.defaultBreakMins);
   $("#profile-break").value = String(profile.defaultBreakMins);
+  $("#profile-lunch-deduction").checked = profile.deductLunchBreak;
   $("#shift-reminder-enabled").checked = profile.shiftReminderEnabled;
   renderShiftReminderStatus();
   $$<HTMLInputElement>('input[name="profile-time-format"]').forEach((input) => { input.checked = (input.value === "24") === profile.use24HourFormat; });
@@ -1280,7 +1403,7 @@ function renderShiftReminderStatus(): void {
   }
   if (workspace.profile.shiftReminderEnabled) {
     status.textContent = Notification.permission === "granted"
-      ? `Enabled · alerts when your scheduled ${durationLabel(scheduledDailyTargetMinutes(workspace.profile.defaultBreakMins))} net target is reached.`
+      ? `Enabled · alerts when your scheduled ${durationLabel(scheduledDailyTargetMinutes(workspace.profile.deductLunchBreak ? 60 : defaultShiftBreakMinutes(), workspace.profile.deductLunchBreak))} net target is reached.`
       : Notification.permission === "denied"
         ? "Enabled in this workspace, but notifications are blocked here. Allow them in browser settings to receive reminders."
         : "Enabled in this workspace. Turn it off and on here to request browser permission.";
@@ -1386,7 +1509,7 @@ function renderReport(): void {
   $("#print-report").disabled = !data.valid;
   $("#report-rows").innerHTML = !data.valid
     ? `<tr><td colspan="5">Choose a start date on or before the end date.</td></tr>`
-    : shifts.length ? shifts.map((shift) => `<tr><td>${escapeHtml(formatDate(shift.date))}</td><td>${escapeHtml(formatTime(shift.timeIn))}</td><td>${escapeHtml(formatTime(shift.timeOut))}</td><td>${shift.breakMins} min</td><td>${formatHours(shift.netMinutes)}</td></tr>`).join("") : "";
+    : shifts.length ? shifts.map((shift) => `<tr><td>${escapeHtml(formatDate(shift.date))}</td><td>${escapeHtml(formatTime(shift.timeIn))}</td><td>${escapeHtml(formatTime(shift.timeOut))}</td><td>${loggedBreakMinutes(shift)} min</td><td>${formatHours(shift.netMinutes)}</td></tr>`).join("") : "";
   $("#report-empty-state").hidden = !data.valid || shifts.length > 0;
   $("#report-tasks").innerHTML = !data.valid
     ? ""
@@ -1449,7 +1572,7 @@ function downloadCsv(): void {
     ["Period", `${from || "All"} to ${to || "All"}`],
     [],
     ["Date", "Clock in", "Clock out", "Break (minutes)", "Hours"],
-    ...shifts.map((shift) => [formatDate(shift.date), formatTime(shift.timeIn), formatTime(shift.timeOut), shift.breakMins, formatHours(shift.netMinutes)]),
+    ...shifts.map((shift) => [formatDate(shift.date), formatTime(shift.timeIn), formatTime(shift.timeOut), loggedBreakMinutes(shift), formatHours(shift.netMinutes)]),
     [],
     ["Daily Accomplishment Log"],
     ["Date", "Category", "Accomplishment"],
@@ -1548,7 +1671,7 @@ async function downloadPdf(): Promise<void> {
       margin: { left, right: 16 },
       head: [["Date", "Clock in", "Clock out", "Break", "Hours"]],
       body: shifts.length
-        ? shifts.map((shift) => [formatDate(shift.date), formatTime(shift.timeIn), formatTime(shift.timeOut), `${shift.breakMins} min`, formatHours(shift.netMinutes)])
+        ? shifts.map((shift) => [formatDate(shift.date), formatTime(shift.timeIn), formatTime(shift.timeOut), `${loggedBreakMinutes(shift)} min`, formatHours(shift.netMinutes)])
         : [["—", "—", "—", "—", "No completed shifts"]],
       theme: "grid",
       rowPageBreak: "avoid",
@@ -1636,7 +1759,7 @@ function renderLandingPreview(): void {
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
-  const netMinutes = Math.max(0, clockMinutes("17:00") - clockMinutes("09:00") - 60);
+  const netMinutes = Math.max(0, clockMinutes("17:00") - clockMinutes("08:00") - 60);
   const netHours = netMinutes / 60;
   const remaining = Math.max(0, landingTargetHours - landingHoursDone);
   const workdays = netMinutes > 0 ? Math.ceil(remaining * 60 / netMinutes) : 0;
@@ -1648,7 +1771,7 @@ function renderLandingPreview(): void {
   const scrubber = $("#landing-hours-scrubber") as HTMLInputElement;
   scrubber.value = String(landingHoursDone);
   $("#landing-hours-output").textContent = `${landingHoursDone} hrs`;
-  $("#landing-shift-preview").textContent = `${formatClockValue("09:00", landingUses24Hour)} – ${formatClockValue("17:00", landingUses24Hour)} · ${netHours.toFixed(1)} net hrs`;
+  $("#landing-shift-preview").textContent = `${formatClockValue("08:00", landingUses24Hour)} – ${formatClockValue("17:00", landingUses24Hour)} · ${netHours.toFixed(1)} net hrs`;
   $("#landing-projection").textContent = remaining > 0 ? `About ${workdays} workdays to goal` : "Goal reached — you're all set";
   const unlocked = [
     { title: "First Shift", reached: landingHoursDone > 0 },
@@ -1817,6 +1940,7 @@ function saveSettings(event: SubmitEvent): void {
     accentColor: selectedAccent,
     use24HourFormat: selectedFormat?.value === "24",
     defaultBreakMins: Number($("#profile-break").value) || 0,
+    deductLunchBreak: $("#profile-lunch-deduction").checked,
     workDays: [...settingsWorkDays].sort((a, b) => a - b),
     breakPresets: [...settingsBreakPresets].sort((a, b) => a - b),
     updatedAt: new Date().toISOString(),
@@ -1885,8 +2009,8 @@ function openPastShiftDialog(shiftId?: string): void {
   $("#past-shift-in").value = shift ? localClock(shift.timeIn) : workspace.profile.shiftStart;
   $("#past-shift-out").value = shift?.timeOut ? localClock(shift.timeOut) : workspace.profile.shiftEnd;
   $("#past-shift-mode").value = normalizedWorkMode(shift?.workMode ?? workspace.profile.workMode);
-  $("#past-shift-break").innerHTML = breakOptionsMarkup(workspace.profile.defaultBreakMins);
-  $("#past-shift-break").value = String(shift?.breakMins ?? workspace.profile.defaultBreakMins);
+  $("#past-shift-break").innerHTML = breakOptionsMarkup(shift?.breakMins ?? defaultShiftBreakMinutes());
+  $("#past-shift-break").value = String(shift?.breakMins ?? defaultShiftBreakMinutes());
   $("#past-shift-custom-break").value = "";
   $("#shift-form-error").hidden = true;
   renderShiftEstimate();
@@ -2133,6 +2257,7 @@ function startShift(): void {
     netMinutes: 0,
     status: "active",
     workMode: normalizedWorkMode($("#work-mode").value),
+    autoLunchDeduction: workspace.profile.deductLunchBreak && Number($("#break-select").value) === 60,
     syncId: newSyncId(),
     updatedAt: now.toISOString(),
   };
@@ -2685,8 +2810,41 @@ function updateAccountActions(): void {
   $("#sign-out-action").addEventListener("click", () => void exitAccount());
 }
 
+function setFlipCardState(card: HTMLElement, flipped: boolean): void {
+  card.classList.toggle("is-flipped", flipped);
+  card.setAttribute("aria-expanded", String(flipped));
+  card.querySelectorAll<HTMLElement>(".flip-card-front, .flip-card-back").forEach((face) => {
+    const hidden = face.classList.contains("flip-card-front") === flipped;
+    face.setAttribute("aria-hidden", String(hidden));
+    face.inert = hidden;
+    face.querySelectorAll<HTMLButtonElement>("[data-flip-toggle]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(flipped));
+    });
+  });
+}
+
 function bindEvents(): void {
   document.addEventListener("click", handleDelegatedClick);
+  $$<HTMLElement>("[data-flip-card]").forEach((card) => setFlipCardState(card, false));
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const toggle = event.target.closest<HTMLElement>("[data-flip-toggle]");
+    const card = toggle?.closest<HTMLElement>("[data-flip-card]") ??
+      event.target.closest<HTMLElement>("[data-flip-card]");
+    if (!card || (!toggle && event.target.closest("button, a, input, select, textarea"))) return;
+    const flipped = !card.classList.contains("is-flipped");
+    setFlipCardState(card, flipped);
+    if (toggle) {
+      card.querySelector<HTMLElement>(`.flip-card-${flipped ? "back" : "front"} [data-flip-toggle]`)?.focus();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!(event.target instanceof HTMLElement) || !["Enter", " "].includes(event.key)) return;
+    const card = event.target.closest<HTMLElement>("[data-flip-card]");
+    if (!card || event.target !== card) return;
+    event.preventDefault();
+    setFlipCardState(card, !card.classList.contains("is-flipped"));
+  });
   $$(".panel, .stat-card").forEach((card) => card.classList.add("spotlight-card"));
   $("#landing-hours-scrubber").addEventListener("input", (event) => {
     landingHoursDone = Number((event.currentTarget as HTMLInputElement).value);
@@ -2934,6 +3092,7 @@ function bindEvents(): void {
     const shift = activeShift();
     if (!shift) return;
     shift.breakMins = Number($("#break-select").value);
+    shift.autoLunchDeduction = workspace.profile.deductLunchBreak && shift.breakMins === 60;
     shift.updatedAt = new Date().toISOString();
     scheduleSync();
     renderDashboard();

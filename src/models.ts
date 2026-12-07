@@ -49,6 +49,7 @@ export interface UserProfile {
   workMode: string;
   targetHours: number;
   defaultBreakMins: number;
+  deductLunchBreak: boolean;
   workDays: number[];
   shiftStart: string;
   shiftEnd: string;
@@ -81,6 +82,7 @@ export interface ShiftLog {
   breakWindowStart?: string | null;
   breakWindowEnd?: string | null;
   reminderSentAt?: string | null;
+  autoLunchDeduction?: boolean;
   vibe?: "Deep Focus" | "Learning" | "Team Sync" | "Crunch";
   syncId: string;
   updatedAt: string;
@@ -163,8 +165,9 @@ export function defaultProfile(): UserProfile {
     workMode: "on-site",
     targetHours: 486,
     defaultBreakMins: 60,
+    deductLunchBreak: true,
     workDays: [1, 2, 3, 4, 5],
-    shiftStart: "09:00",
+    shiftStart: "08:00",
     shiftEnd: "17:00",
     targetStartDate: null,
     accentColor: DEFAULT_ACCENT,
