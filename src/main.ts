@@ -47,6 +47,7 @@ const LOCAL_GOOGLE_LINK_PENDING_KEY = "interngrid.local-google-link-pending.v1";
 const MAX_SOURCE_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_COMPRESSED_PHOTO_BYTES = 900 * 1024;
 const MAX_COMPRESSED_AVATAR_BYTES = 256 * 1024;
+const SHIFT_VIBES = ["Deep Focus", "Learning", "Team Sync", "Crunch"] as const;
 const ENCOURAGEMENTS = [
   "Good luck on today’s shift—you’ve got this!",
   "One step closer to your goal. Have a great shift!",
@@ -56,9 +57,9 @@ type AppElement = HTMLElement &
   Pick<HTMLInputElement, "value" | "checked"> &
   Pick<HTMLButtonElement, "disabled"> &
   Pick<HTMLImageElement, "src"> &
-  Pick<HTMLDialogElement, "showModal" | "close"> &
+  Pick<HTMLDialogElement, "showModal" | "close" | "open"> &
   Pick<HTMLFormElement, "reset">;
-const $ = <T extends HTMLElement = AppElement>(selector: string, root: ParentNode = document): T => {
+const $ = <T extends Element = AppElement>(selector: string, root: ParentNode = document): T => {
   const element = root.querySelector<T>(selector);
   if (!element) throw new Error(`Missing required page element: ${selector}`);
   return element;
@@ -92,8 +93,21 @@ let authSessionWork: Promise<void> | null = null;
 let workspaceReady = false;
 let landingTargetHours = 486;
 let landingUses24Hour = false;
+let landingHoursDone = 152;
+let landingAccent: number = ACCENTS[0].value;
+let paceHoursPerDay = 7;
+let paceDaysPerWeek = 5;
 let pendingTaskPhoto: string | null = null;
 let reminderPermissionNoticeShiftId: string | null = null;
+let clockHoldTimer: number | undefined;
+let clockHoldActivated = false;
+let ignoreClockClick = false;
+let clockClickResetTimer: number | undefined;
+const passportUnlocked = new Set<string>();
+
+function isShiftVibe(value: string): value is NonNullable<ShiftLog["vibe"]> {
+  return SHIFT_VIBES.some((vibe) => vibe === value);
+}
 
 const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/g, (char) => ({
   "&": "&amp;",
@@ -342,6 +356,7 @@ async function activateLocalAccount(session: LocalAccountSession): Promise<void>
   identity = null;
   lastHandledAuthUserId = null;
   workspaceReady = false;
+  passportUnlocked.clear();
   workspace = createEmptyWorkspace();
   setSyncStatus("syncing");
   workspace = await synchronizeLocalAccountWorkspace(workspace, session.session_token);
@@ -709,9 +724,114 @@ function renderDashboard(): void {
   $("#placement-custom-badge").hidden = !workspace.customCompanies.some((entry) => entry.id === workspace.profile.companyDirectoryId);
   $("#today-tasks").innerHTML = todaysTasks.length
     ? [...todaysTasks].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(taskMarkup).join("")
-    : `<div class="empty-state"><span>✳</span><strong>Nothing logged just yet.</strong><p>Capture a task or small win while it is fresh.</p></div>`;
+    : `<div class="empty-state">${emptyIllustration("accomplishments")}<strong>Nothing logged just yet.</strong><p>Capture a task or small win while it is fresh.</p></div>`;
   renderClock();
   renderWeek();
+  renderJourney(percent);
+  renderPace(total, target);
+  renderPassport(total, percent);
+}
+
+function emptyIllustration(kind: "shifts" | "accomplishments" | "dtr"): string {
+  const illustrations: Record<typeof kind, string> = {
+    shifts: `<svg class="empty-illustration" viewBox="0 0 84 58" aria-hidden="true"><path d="M12 46h60M18 46V19h48v27M28 19v-7h28v7M28 29h10m8 0h10M28 37h10m8 0h10" /><circle cx="18" cy="12" r="3" /><circle cx="66" cy="12" r="3" /></svg>`,
+    accomplishments: `<svg class="empty-illustration" viewBox="0 0 84 58" aria-hidden="true"><path d="M42 8 47 24l16 5-16 5-5 16-5-16-16-5 16-5zM67 8v12m-6-6h12M16 40v10m-5-5h10" /><circle cx="42" cy="29" r="4" /></svg>`,
+    dtr: `<svg class="empty-illustration" viewBox="0 0 84 58" aria-hidden="true"><path d="M22 8h30l11 11v31H22zM52 8v12h11M31 28h22M31 35h22M31 42h14" /><circle cx="17" cy="39" r="5" /><path d="m15 39 2 2 4-5" /></svg>`,
+  };
+  return illustrations[kind];
+}
+
+function renderJourney(percent: number): void {
+  const track = $<SVGPathElement>("#journey-track-progress");
+  const marker = $<SVGCircleElement>("#journey-marker");
+  const length = track.getTotalLength();
+  const normalized = Math.min(100, Math.max(0, percent));
+  track.style.strokeDasharray = String(length);
+  track.style.strokeDashoffset = String(length * (1 - normalized / 100));
+  const point = track.getPointAtLength(length * normalized / 100);
+  marker.setAttribute("cx", String(point.x));
+  marker.setAttribute("cy", String(point.y));
+  $("#journey-progress-label").textContent = `${normalized}% complete`;
+  $("#journey-nodes").innerHTML = [0, 25, 50, 75, 100].map((milestone) => {
+    const nodePoint = track.getPointAtLength(length * milestone / 100);
+    const reached = normalized >= milestone;
+    return `<g class="journey-node${reached ? " reached" : ""}" data-journey-node="${milestone}" role="button" tabindex="0" aria-label="${milestone}% OJT milestone${reached ? ", reached" : ""}">
+      <circle cx="${nodePoint.x}" cy="${nodePoint.y}" r="11"></circle>
+      <text x="${nodePoint.x}" y="${nodePoint.y + 3}">${milestone}%</text>
+    </g>`;
+  }).join("");
+}
+
+function renderPace(totalMinutes: number, targetMinutes: number): void {
+  const remaining = Math.max(0, targetMinutes - totalMinutes);
+  const hoursInput = $("#pace-hours") as HTMLInputElement;
+  const daysInput = $("#pace-days") as HTMLInputElement;
+  hoursInput.value = String(paceHoursPerDay);
+  daysInput.value = String(paceDaysPerWeek);
+  $("#pace-hours-output").textContent = `${paceHoursPerDay} hrs`;
+  $("#pace-days-output").textContent = `${paceDaysPerWeek} ${paceDaysPerWeek === 1 ? "day" : "days"}`;
+
+  const baselineHours = scheduledDailyTargetMinutes(workspace.profile.defaultBreakMins) / 60;
+  const baselineDaysPerWeek = Math.max(1, workspace.profile.workDays.length);
+  const baselineWeeks = baselineHours > 0
+    ? Math.ceil(Math.ceil(remaining / (baselineHours * 60)) / baselineDaysPerWeek)
+    : 0;
+  const paceWeeks = Math.ceil(remaining / (paceHoursPerDay * 60 * paceDaysPerWeek));
+  const baselineCalendarDays = baselineWeeks * 7;
+  const paceCalendarDays = paceWeeks * 7;
+  const delta = baselineCalendarDays - paceCalendarDays;
+  const paceFactor = baselineCalendarDays > 0
+    ? baselineCalendarDays / Math.max(1, paceCalendarDays)
+    : 1.4;
+  const paceRatio = remaining === 0 ? 1 : Math.min(1, Math.max(.15, paceFactor / 1.4));
+  const dot = $<SVGCircleElement>("#pace-chart-dot");
+  const endX = 10 + 260 * paceRatio;
+  const endY = 74 - 62 * paceRatio;
+  dot.setAttribute("cx", String(endX));
+  dot.setAttribute("cy", String(endY));
+  $<SVGPathElement>(".pace-chart-line").setAttribute(
+    "d",
+    `M10 74 C${10 + 35 * paceRatio} 74 ${10 + 50 * paceRatio} ${74 - 14 * paceRatio} ${10 + 95 * paceRatio} ${74 - 16 * paceRatio} S${10 + 190 * paceRatio} ${74 - 40 * paceRatio} ${endX} ${endY}`,
+  );
+  $("#pace-summary").textContent = remaining === 0
+    ? "You’ve reached your OJT goal. Take a moment to celebrate."
+    : delta === 0
+      ? `At this pace, about ${paceCalendarDays} days to go — right on your saved schedule.`
+      : `At this pace, about ${paceCalendarDays} days to go — ${Math.abs(delta)} days ${delta > 0 ? "earlier" : "later"} than your saved schedule.`;
+}
+
+function renderPassport(totalMinutes: number, percent: number): void {
+  const shifts = workspace.shifts;
+  const shiftDates = [...new Set(shifts.map((shift) => shift.date))].sort();
+  let longestStreak = 0;
+  let currentStreak = 0;
+  let previousDate: Date | null = null;
+  for (const dateKey of shiftDates) {
+    const date = parseLocalDate(dateKey);
+    if (!date) continue;
+    currentStreak = previousDate && (date.getTime() - previousDate.getTime()) / 86_400_000 === 1
+      ? currentStreak + 1
+      : 1;
+    longestStreak = Math.max(longestStreak, currentStreak);
+    previousDate = date;
+  }
+  const stamps = [
+    { title: "First Shift", unlocked: shifts.length > 0, shape: "first" },
+    { title: "Early Bird", unlocked: shifts.some((shift) => (parseDateTime(shift.timeIn)?.getHours() ?? 24) < 8), shape: "bird" },
+    { title: "100h Club", unlocked: totalMinutes >= 6000, shape: "hundred" },
+    { title: "Halfway Hero", unlocked: percent >= 50, shape: "half" },
+    { title: "5-Day Streak", unlocked: longestStreak >= 5, shape: "streak" },
+    { title: "OJT Finisher", unlocked: percent >= 100, shape: "finish" },
+  ];
+  const stampMarkup = stamps.map((stamp) => {
+    const newStamp = stamp.unlocked && !passportUnlocked.has(stamp.title);
+    if (stamp.unlocked) passportUnlocked.add(stamp.title);
+    return `<div class="passport-stamp${stamp.unlocked ? " unlocked" : ""}${newStamp ? " new-stamp" : ""}" aria-label="${stamp.title}${stamp.unlocked ? ", unlocked" : ", locked"}">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${stamp.shape === "first" ? "M16 3 27 9v14l-11 6L5 23V9z M16 9v14M10 15l6 4 6-4" : stamp.shape === "bird" ? "M16 3 19 12l9 4-9 4-3 9-4-9-9-4 9-4z M16 11v10" : stamp.shape === "hundred" ? "M5 8h22v16H5z M10 13h12M10 18h8" : stamp.shape === "half" ? "M16 4 28 16 16 28 4 16z M16 4v24" : stamp.shape === "streak" ? "M16 3 25 8v11l-9 10-9-10V8z M11 17l3 3 7-8" : "M16 3 27 9v14l-11 6L5 23V9z M10 16l4 4 8-9"}"></path></svg>
+    <span>${stamp.title}</span><small>${stamp.unlocked ? "Collected" : "Locked"}</small>
+  </div>`;
+  }).join("");
+  $("#passport-stamps").innerHTML = stampMarkup;
 }
 
 function taskMarkup(task: TaskEntry): string {
@@ -729,6 +849,19 @@ function renderClock(): void {
   $("#clock-title").textContent = shift ? elapsedTimer(shift) : "Start your workday";
   $("#clock-button-label").textContent = shift ? "Clock out" : "Clock in";
   $("#clock-button-symbol").textContent = shift ? "↙" : "↗";
+  $("#clock-button").classList.toggle("is-clocked-in", Boolean(shift));
+  $("#clock-live-strip").hidden = !shift;
+  $("#shift-vibes").hidden = !shift;
+  $("#clock-live-timer").textContent = shift ? elapsedTimer(shift) : "00:00:00";
+  const earnedToday = workspace.shifts
+    .filter((entry) => entry.date === todayDateKey())
+    .reduce((sum, entry) => sum + (entry.status === "active" ? netShiftMinutes(entry) : entry.netMinutes), 0);
+  $("#clock-hours-today").textContent = formatHours(earnedToday);
+  $$<HTMLButtonElement>("[data-shift-vibe]").forEach((button) => {
+    const selected = Boolean(shift && button.dataset.shiftVibe === shift.vibe);
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
   $("#clock-note").textContent = shift ? `Clocked in at ${formatTime(shift.timeIn)} · ${workModeLabel(shift.workMode)}` : "Your break time is deducted from the shift total.";
   $("#clock-note").classList.toggle("active-note", Boolean(shift));
   if (shift) maybeSendDailyTargetReminder(shift);
@@ -772,6 +905,69 @@ function setClockConfirmationDetails(rows: Array<[string, string]>): void {
   $("#clock-confirm-details").innerHTML = rows.map(([label, value]) =>
     `<div class="clock-confirm-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`,
   ).join("");
+}
+
+function activateClockAction(): void {
+  if (activeShift()) openClockOutConfirmation();
+  else openClockInConfirmation();
+}
+
+function resetClockCharge(): void {
+  window.clearTimeout(clockHoldTimer);
+  clockHoldTimer = undefined;
+  $("#clock-button").classList.remove("is-charging");
+}
+
+function triggerClockRipple(): void {
+  const button = $("#clock-button");
+  button.classList.remove("is-rippling");
+  void button.offsetWidth;
+  button.classList.add("is-rippling");
+  window.setTimeout(() => button.classList.remove("is-rippling"), 650);
+}
+
+function saveShiftVibe(vibe: string): void {
+  const shift = activeShift();
+  if (!shift || !isShiftVibe(vibe)) return;
+  shift.vibe = vibe;
+  shift.updatedAt = new Date().toISOString();
+  scheduleSync();
+  renderClock();
+}
+
+function openCommandPalette(): void {
+  if ($("#workspace-shell").hidden) return;
+  $("#command-palette").showModal();
+  const input = $("#command-filter") as HTMLInputElement;
+  input.value = "";
+  filterCommandPalette("");
+  input.focus();
+}
+
+function filterCommandPalette(query: string): void {
+  const normalized = query.trim().toLowerCase();
+  $$<HTMLButtonElement>("[data-command]").forEach((button) => {
+    button.hidden = Boolean(normalized) && !button.textContent?.toLowerCase().includes(normalized);
+  });
+}
+
+function runCommand(command: string): void {
+  $("#command-palette").close();
+  if (command === "clock") {
+    activateClockAction();
+  } else if (command === "accomplishment") {
+    openTaskDialog();
+  } else if (command === "theme") {
+    const currentIndex = ACCENTS.findIndex((accent) => accent.value === workspace.profile.accentColor);
+    selectedAccent = ACCENTS[(currentIndex + 1) % ACCENTS.length]!.value;
+    persistPreferenceUpdate({ accentColor: selectedAccent });
+    applyTheme();
+    renderAccentSwatches("profile-accent-swatches");
+    showToast(`Accent theme switched to ${ACCENTS.find((accent) => accent.value === selectedAccent)?.name ?? "the next theme"}.`);
+  } else if (command === "pdf") {
+    showView("reports");
+    void downloadPdf();
+  }
 }
 
 function openClockInConfirmation(): void {
@@ -861,9 +1057,9 @@ function renderHistory(): void {
   $("#history-shifts-badge").textContent = `${shifts.length} ${shifts.length === 1 ? "shift" : "shifts"}`;
   $("#history-shifts").innerHTML = shifts.length ? shifts.map((shift) => {
     const ongoing = shift.status === "active";
-    return `<div class="history-row"><span class="history-row-icon">${ongoing ? "◷" : "✓"}</span><div class="history-row-copy"><strong>${escapeHtml(formatDate(shift.date))}${ongoing ? " · In progress" : ""}</strong><small>${escapeHtml(formatTime(shift.timeIn))} – ${ongoing ? "Now" : escapeHtml(formatTime(shift.timeOut))} · ${shift.breakMins} min break · ${workModeLabel(shift.workMode)}</small></div><span class="hours-tag">${durationLabel(ongoing ? netShiftMinutes(shift) : shift.netMinutes)}</span>${ongoing ? "" : `<div class="entry-actions"><button type="button" class="entry-action" data-edit-shift="${escapeHtml(shift.syncId)}" aria-label="Edit shift">Edit</button><button type="button" class="entry-action entry-action-remove" data-delete-shift="${escapeHtml(shift.syncId)}" aria-label="Delete shift">Delete</button></div>`}</div>`;
-  }).join("") : `<div class="empty-state"><span>◷</span><strong>No shifts recorded yet.</strong><p>Clock in from your overview, or log a past shift.</p></div>`;
-  $("#history-tasks").innerHTML = tasks.length ? tasks.map((task) => `<div class="history-row"><span class="history-row-icon">✳</span><div class="history-row-copy"><strong>${escapeHtml(task.description)}</strong><small>${escapeHtml(formatDate(task.createdAt))} · ${escapeHtml(task.categoryTag)}</small></div>${task.photoDataUrl ? `<button type="button" class="task-photo-thumb" data-view-photo="${escapeHtml(task.syncId)}" aria-label="View accomplishment photo"><img src="${escapeHtml(task.photoDataUrl)}" alt=""></button>` : ""}<div class="entry-actions"><button type="button" class="entry-action" data-edit-task="${escapeHtml(task.syncId)}" aria-label="Edit accomplishment">Edit</button><button type="button" class="entry-action entry-action-remove" data-delete-task="${escapeHtml(task.syncId)}" aria-label="Delete accomplishment">Delete</button></div></div>`).join("") : `<div class="empty-state"><span>✳</span><strong>No accomplishments yet.</strong><p>Add a note about work you have done or a skill you have learned.</p></div>`;
+    return `<div class="history-row"><span class="history-row-icon">${ongoing ? "◷" : "✓"}</span><div class="history-row-copy"><strong>${escapeHtml(formatDate(shift.date))}${ongoing ? " · In progress" : ""}</strong><small>${escapeHtml(formatTime(shift.timeIn))} – ${ongoing ? "Now" : escapeHtml(formatTime(shift.timeOut))} · ${shift.breakMins} min break · ${workModeLabel(shift.workMode)}${shift.vibe ? ` · ${escapeHtml(shift.vibe)}` : ""}</small></div><span class="hours-tag">${durationLabel(ongoing ? netShiftMinutes(shift) : shift.netMinutes)}</span>${ongoing ? "" : `<div class="entry-actions"><button type="button" class="entry-action" data-edit-shift="${escapeHtml(shift.syncId)}" aria-label="Edit shift">Edit</button><button type="button" class="entry-action entry-action-remove" data-delete-shift="${escapeHtml(shift.syncId)}" aria-label="Delete shift">Delete</button></div>`}</div>`;
+  }).join("") : `<div class="empty-state">${emptyIllustration("shifts")}<strong>No shifts recorded yet.</strong><p>Clock in from your overview, or log a past shift.</p></div>`;
+  $("#history-tasks").innerHTML = tasks.length ? tasks.map((task) => `<div class="history-row"><span class="history-row-icon">✳</span><div class="history-row-copy"><strong>${escapeHtml(task.description)}</strong><small>${escapeHtml(formatDate(task.createdAt))} · ${escapeHtml(task.categoryTag)}</small></div>${task.photoDataUrl ? `<button type="button" class="task-photo-thumb" data-view-photo="${escapeHtml(task.syncId)}" aria-label="View accomplishment photo"><img src="${escapeHtml(task.photoDataUrl)}" alt=""></button>` : ""}<div class="entry-actions"><button type="button" class="entry-action" data-edit-task="${escapeHtml(task.syncId)}" aria-label="Edit accomplishment">Edit</button><button type="button" class="entry-action entry-action-remove" data-delete-task="${escapeHtml(task.syncId)}" aria-label="Delete accomplishment">Delete</button></div></div>`).join("") : `<div class="empty-state">${emptyIllustration("accomplishments")}<strong>No accomplishments yet.</strong><p>Add a note about work you have done or a skill you have learned.</p></div>`;
 }
 
 function companyStatus(company: CompanyListing): { key: string; label: string } {
@@ -1190,7 +1386,8 @@ function renderReport(): void {
   $("#print-report").disabled = !data.valid;
   $("#report-rows").innerHTML = !data.valid
     ? `<tr><td colspan="5">Choose a start date on or before the end date.</td></tr>`
-    : shifts.length ? shifts.map((shift) => `<tr><td>${escapeHtml(formatDate(shift.date))}</td><td>${escapeHtml(formatTime(shift.timeIn))}</td><td>${escapeHtml(formatTime(shift.timeOut))}</td><td>${shift.breakMins} min</td><td>${formatHours(shift.netMinutes)}</td></tr>`).join("") : `<tr><td colspan="5">No completed shifts in this date range.</td></tr>`;
+    : shifts.length ? shifts.map((shift) => `<tr><td>${escapeHtml(formatDate(shift.date))}</td><td>${escapeHtml(formatTime(shift.timeIn))}</td><td>${escapeHtml(formatTime(shift.timeOut))}</td><td>${shift.breakMins} min</td><td>${formatHours(shift.netMinutes)}</td></tr>`).join("") : "";
+  $("#report-empty-state").hidden = !data.valid || shifts.length > 0;
   $("#report-tasks").innerHTML = !data.valid
     ? ""
     : tasks.length ? tasks.map((task) => `<div class="report-task-row"><span>${escapeHtml(formatDate(task.createdAt))} · ${escapeHtml(task.description)}</span><span>${escapeHtml(task.categoryTag)}</span></div>`).join("") : `<p class="report-note">No accomplishment entries in this date range.</p>`;
@@ -1425,8 +1622,14 @@ function applyTimeInputLocale(use24Hour = workspace.profile.use24HourFormat): vo
 }
 
 function renderLandingPreview(): void {
+  const previewCard = $("#landing-preview-card");
+  const accent = ACCENTS.find((entry) => entry.value === landingAccent) ?? ACCENTS[0];
+  previewCard.style.setProperty("--landing-accent", accent.css);
   $("#landing-goal-pills").innerHTML = [300, 486, 600].map((hours) =>
     `<button type="button" class="landing-goal-pill${landingTargetHours === hours ? " selected" : ""}" data-landing-hours="${hours}" aria-pressed="${landingTargetHours === hours}">${hours} hrs</button>`,
+  ).join("");
+  $("#landing-theme-swatches").innerHTML = ACCENTS.map((entry) =>
+    `<button type="button" class="landing-theme-swatch${entry.value === landingAccent ? " selected" : ""}" data-landing-accent="${entry.value}" style="--swatch:${entry.css}" aria-label="${entry.name} accent theme" title="${entry.name}" aria-pressed="${entry.value === landingAccent}"></button>`,
   ).join("");
   $$<HTMLButtonElement>("[data-landing-format]").forEach((button) => {
     const selected = (button.dataset.landingFormat === "24") === landingUses24Hour;
@@ -1435,13 +1638,35 @@ function renderLandingPreview(): void {
   });
   const netMinutes = Math.max(0, clockMinutes("17:00") - clockMinutes("09:00") - 60);
   const netHours = netMinutes / 60;
-  const workdays = netMinutes > 0 ? Math.ceil(landingTargetHours * 60 / netMinutes) : 0;
-  $("#landing-progress-ring").style.background = "conic-gradient(var(--green) 0%, var(--progress-track) 0% 100%)";
-  $("#landing-progress-percent").textContent = "0%";
-  $("#landing-hours-completed").textContent = "0.0";
+  const remaining = Math.max(0, landingTargetHours - landingHoursDone);
+  const workdays = netMinutes > 0 ? Math.ceil(remaining * 60 / netMinutes) : 0;
+  const percent = Math.min(100, Math.round(landingHoursDone / landingTargetHours * 100));
+  $("#landing-progress-ring").style.background = `conic-gradient(var(--landing-accent) ${percent}%, var(--progress-track) ${percent}% 100%)`;
+  $("#landing-progress-percent").textContent = `${percent}%`;
+  $("#landing-hours-completed").textContent = landingHoursDone.toFixed(1);
   $("#landing-hours-target").textContent = String(landingTargetHours);
+  const scrubber = $("#landing-hours-scrubber") as HTMLInputElement;
+  scrubber.value = String(landingHoursDone);
+  $("#landing-hours-output").textContent = `${landingHoursDone} hrs`;
   $("#landing-shift-preview").textContent = `${formatClockValue("09:00", landingUses24Hour)} – ${formatClockValue("17:00", landingUses24Hour)} · ${netHours.toFixed(1)} net hrs`;
-  $("#landing-projection").textContent = `About ${workdays} workdays to goal`;
+  $("#landing-projection").textContent = remaining > 0 ? `About ${workdays} workdays to goal` : "Goal reached — you're all set";
+  const unlocked = [
+    { title: "First Shift", reached: landingHoursDone > 0 },
+    { title: "100h Club", reached: landingHoursDone >= 100 },
+    { title: "Halfway Hero", reached: percent >= 50 },
+    { title: "OJT Finisher", reached: percent >= 100 },
+  ];
+  $("#landing-milestones").innerHTML = unlocked.map((badge) =>
+    `<span class="landing-milestone${badge.reached ? " unlocked" : ""}" aria-label="${badge.title}${badge.reached ? " unlocked" : " locked"}">${badge.reached ? "✦" : "○"} ${badge.title}</span>`,
+  ).join("");
+  const finishDate = new Date();
+  for (let day = 0; day < workdays; ) {
+    finishDate.setDate(finishDate.getDate() + 1);
+    if (finishDate.getDay() !== 0 && finishDate.getDay() !== 6) day += 1;
+  }
+  $("#landing-finish-date").textContent = remaining > 0
+    ? `Estimated finish · ${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(finishDate)}`
+    : "Estimated finish · Goal reached";
 }
 
 function updateProfileAndContinue(): void {
@@ -2052,7 +2277,10 @@ async function handleAuthSession(session: Session | null): Promise<void> {
   lastHandledAuthUserId = userId;
   identity = user;
   workspaceReady = false;
-  if (user) workspace = createEmptyWorkspace();
+  if (user) {
+    passportUnlocked.clear();
+    workspace = createEmptyWorkspace();
+  }
   renderAccount();
   if (user && supabase) {
     setSyncStatus("syncing");
@@ -2155,6 +2383,7 @@ async function confirmSignOut(): Promise<void> {
     identity = null;
     workspaceReady = false;
     authPending = false;
+    passportUnlocked.clear();
     workspace = createEmptyWorkspace();
     selectedAccent = ACCENTS[0].value;
     currentView = "dashboard";
@@ -2199,6 +2428,7 @@ async function resetWorkspaceData(): Promise<void> {
       await replaceSyncedWorkspace(emptyWorkspace, identity);
     }
     workspace = emptyWorkspace;
+    passportUnlocked.clear();
     if (!persistWorkspace()) throw new Error("The empty workspace could not be saved in this browser.");
     setSyncStatus("synced");
     setupStep = "profile";
@@ -2289,10 +2519,37 @@ function handleDelegatedClick(event: Event): void {
     renderLandingPreview();
     return;
   }
+  const landingTheme = target.closest<HTMLElement>("[data-landing-accent]");
+  if (landingTheme) {
+    landingAccent = Number(landingTheme.dataset.landingAccent);
+    renderLandingPreview();
+    return;
+  }
   const landingFormat = target.closest<HTMLElement>("[data-landing-format]");
   if (landingFormat) {
     landingUses24Hour = landingFormat.dataset.landingFormat === "24";
     renderLandingPreview();
+    return;
+  }
+  const journeyNode = target.closest<HTMLElement>("[data-journey-node]");
+  if (journeyNode) {
+    const milestone = Number(journeyNode.dataset.journeyNode);
+    const total = renderedMinutes();
+    const currentPercent = Math.min(100, Math.round(total / Math.max(60, workspace.profile.targetHours * 60) * 100));
+    const reached = currentPercent >= milestone;
+    const popover = $("#journey-popover");
+    popover.textContent = `${milestone}% milestone · ${reached ? "Reached" : "Still ahead"}${milestone === 0 ? " · Your starting point" : ""}`;
+    popover.hidden = false;
+    return;
+  }
+  const vibe = target.closest<HTMLElement>("[data-shift-vibe]");
+  if (vibe) {
+    saveShiftVibe(vibe.dataset.shiftVibe ?? "");
+    return;
+  }
+  const command = target.closest<HTMLElement>("[data-command]");
+  if (command) {
+    runCommand(command.dataset.command ?? "");
     return;
   }
   const viewPhoto = target.closest<HTMLElement>("[data-view-photo]");
@@ -2430,6 +2687,76 @@ function updateAccountActions(): void {
 
 function bindEvents(): void {
   document.addEventListener("click", handleDelegatedClick);
+  $$(".panel, .stat-card").forEach((card) => card.classList.add("spotlight-card"));
+  $("#landing-hours-scrubber").addEventListener("input", (event) => {
+    landingHoursDone = Number((event.currentTarget as HTMLInputElement).value);
+    renderLandingPreview();
+  });
+  $("#pace-hours").addEventListener("input", (event) => {
+    paceHoursPerDay = Number((event.currentTarget as HTMLInputElement).value);
+    renderPace(renderedMinutes(), Math.max(60, workspace.profile.targetHours * 60));
+  });
+  $("#pace-days").addEventListener("input", (event) => {
+    paceDaysPerWeek = Number((event.currentTarget as HTMLInputElement).value);
+    renderPace(renderedMinutes(), Math.max(60, workspace.profile.targetHours * 60));
+  });
+  document.addEventListener("pointermove", (event) => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !(event.target instanceof Element)) return;
+    const card = event.target.closest<HTMLElement>("#landing-preview-card, .panel, .stat-card");
+    if (!card) return;
+    const bounds = card.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width;
+    const y = (event.clientY - bounds.top) / bounds.height;
+    card.style.setProperty("--mouse-x", `${Math.round(x * 100)}%`);
+    card.style.setProperty("--mouse-y", `${Math.round(y * 100)}%`);
+    card.classList.add("spotlight-active");
+    if (card.id === "landing-preview-card" || card.classList.contains("passport-card")) {
+      card.style.setProperty("--tilt-x", `${((0.5 - y) * 5).toFixed(2)}deg`);
+      card.style.setProperty("--tilt-y", `${((x - 0.5) * 6).toFixed(2)}deg`);
+    }
+  });
+  document.addEventListener("pointerout", (event) => {
+    if (!(event.target instanceof Element) || !(event.relatedTarget instanceof Node)) return;
+    const card = event.target.closest<HTMLElement>("#landing-preview-card, .panel, .stat-card");
+    if (!card || card.contains(event.relatedTarget)) return;
+    card.classList.remove("spotlight-active");
+    if (card.id === "landing-preview-card" || card.classList.contains("passport-card")) {
+      card.style.removeProperty("--tilt-x");
+      card.style.removeProperty("--tilt-y");
+    }
+  });
+  $("#clock-button").addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    const button = event.currentTarget as HTMLButtonElement;
+    clockHoldActivated = false;
+    button.classList.add("is-charging");
+    button.setPointerCapture(event.pointerId);
+    clockHoldTimer = window.setTimeout(() => {
+      clockHoldActivated = true;
+      ignoreClockClick = true;
+      activateClockAction();
+    }, 800);
+  });
+  $("#clock-button").addEventListener("pointerup", () => {
+    resetClockCharge();
+    if (!clockHoldActivated) activateClockAction();
+    ignoreClockClick = true;
+    window.clearTimeout(clockClickResetTimer);
+    clockClickResetTimer = window.setTimeout(() => { ignoreClockClick = false; }, 600);
+  });
+  $("#clock-button").addEventListener("pointercancel", () => {
+    resetClockCharge();
+    clockHoldActivated = false;
+    ignoreClockClick = false;
+  });
+  $("#clock-button").addEventListener("click", (event) => {
+    if (ignoreClockClick) {
+      ignoreClockClick = false;
+      window.clearTimeout(clockClickResetTimer);
+    } else if (event.detail === 0) {
+      activateClockAction();
+    }
+  });
   $("#auth-form").addEventListener("submit", (event) => void submitAuth(event as SubmitEvent));
   $("#auth-mode-toggle").addEventListener("click", () => setAuthMode(authMode === "signup" ? "signin" : "signup"));
   $("#auth-google-sign-in").addEventListener("click", () => void beginGoogleSignIn());
@@ -2518,6 +2845,40 @@ function bindEvents(): void {
     $("#account-menu").removeAttribute("open");
   });
   $("#notification-clear").addEventListener("click", clearNotifications);
+  $("#command-filter").addEventListener("input", (event) => {
+    filterCommandPalette((event.currentTarget as HTMLInputElement).value);
+  });
+  $("#command-palette").addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const options = $$<HTMLButtonElement>("[data-command]:not([hidden])", $("#command-palette"));
+    if (options.length === 0) return;
+    event.preventDefault();
+    const currentIndex = options.findIndex((option) => option === document.activeElement);
+    const direction = event.key === "ArrowDown" ? 1 : -1;
+    const nextIndex = currentIndex < 0
+      ? (direction > 0 ? 0 : options.length - 1)
+      : (currentIndex + direction + options.length) % options.length;
+    options[nextIndex]!.focus();
+  });
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if ($("#command-palette").open) $("#command-palette").close();
+      else openCommandPalette();
+      return;
+    }
+    if (event.key === "Escape") $("#journey-popover").hidden = true;
+    if ((event.key === "Enter" || event.key === " ") && event.target instanceof Element) {
+      const node = event.target.closest<HTMLElement>("[data-journey-node]");
+      if (node) {
+        event.preventDefault();
+        const milestone = Number(node.dataset.journeyNode);
+        const percent = Math.min(100, Math.round(renderedMinutes() / Math.max(60, workspace.profile.targetHours * 60) * 100));
+        $("#journey-popover").textContent = `${milestone}% milestone · ${percent >= milestone ? "Reached" : "Still ahead"}${milestone === 0 ? " · Your starting point" : ""}`;
+        $("#journey-popover").hidden = false;
+      }
+    }
+  });
   document.addEventListener("click", (event) => {
     const menu = $("#notification-menu");
     if (event.target instanceof Node && !menu.contains(event.target)) {
@@ -2562,10 +2923,10 @@ function bindEvents(): void {
   });
   $("#cancel-task").addEventListener("click", () => $("#task-dialog").close());
   $("#cancel-shift").addEventListener("click", () => $("#shift-dialog").close());
-  $("#clock-button").addEventListener("click", () => activeShift() ? openClockOutConfirmation() : openClockInConfirmation());
   $("#clock-confirm-no").addEventListener("click", () => $("#clock-confirm-dialog").close());
   $("#clock-confirm-yes").addEventListener("click", () => {
     $("#clock-confirm-dialog").close();
+    triggerClockRipple();
     if (activeShift()) endShift();
     else startShift();
   });
@@ -2660,7 +3021,6 @@ function init(): void {
   window.setInterval(() => {
     if (activeShift()) {
       renderClock();
-      if (currentView === "dashboard") renderDashboard();
       if (currentView === "history") renderHistory();
     }
   }, 1000);

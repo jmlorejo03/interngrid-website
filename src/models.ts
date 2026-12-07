@@ -81,6 +81,7 @@ export interface ShiftLog {
   breakWindowStart?: string | null;
   breakWindowEnd?: string | null;
   reminderSentAt?: string | null;
+  vibe?: "Deep Focus" | "Learning" | "Team Sync" | "Crunch";
   syncId: string;
   updatedAt: string;
 }

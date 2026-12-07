@@ -918,3 +918,23 @@ th, td { font-size: 10px; }
   .profile-avatar-actions { gap: 6px; }
   .table-wrap th, .table-wrap td { font-size: 10px; }
 }
+
+html[data-theme] .landing-preview-card {
+  border-color: color-mix(in srgb, var(--landing-accent, var(--green)) 22%, var(--line));
+}
+html[data-theme] .landing-preview-card .landing-goal-pill.selected,
+html[data-theme] .landing-preview-card .landing-format-toggle button.selected {
+  border-color: color-mix(in srgb, var(--landing-accent, var(--green)) 35%, var(--line));
+  background: color-mix(in srgb, var(--landing-accent, var(--green)) 9%, var(--surface));
+  color: var(--landing-accent, var(--green));
+}
+html[data-theme] .spotlight-active {
+  border-color: color-mix(in srgb, var(--green) 28%, var(--line));
+}
+html[data-theme] .landing-preview-card.spotlight-active {
+  border-color: color-mix(in srgb, var(--landing-accent, var(--green)) 48%, var(--line));
+}
+html[data-theme] .landing-preview-card.spotlight-active::after {
+  border-color: color-mix(in srgb, var(--landing-accent, var(--green)) 38%, transparent);
+  background: radial-gradient(260px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), color-mix(in srgb, var(--landing-accent, var(--green)) 11%, transparent), transparent 72%);
+}

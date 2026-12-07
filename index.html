@@ -32,13 +32,18 @@
         </div>
         <div class="landing-art" aria-label="Preview of OJT progress">
           <div class="landing-orbit orbit-one"></div><div class="landing-orbit orbit-two"></div>
-          <article class="landing-preview-card">
+          <article class="landing-preview-card spotlight-card" id="landing-preview-card">
             <div class="preview-card-top"><span class="preview-brand-mark">ig</span><span class="soft-badge">YOUR OJT JOURNEY</span></div>
             <p class="preview-welcome">A little progress adds up.</p>
             <div class="landing-goal-control"><span class="preview-small">TRAINING GOAL</span><div class="landing-goal-pills" id="landing-goal-pills"></div></div>
             <div class="preview-progress-row"><div class="landing-progress-ring" id="landing-progress-ring"><strong id="landing-progress-percent">0%</strong></div><div><span class="preview-small">HOURS COMPLETE</span><strong class="preview-hours"><span id="landing-hours-completed">0.0</span> <small>/ <span id="landing-hours-target">486</span> hrs</small></strong><span class="preview-company" id="landing-shift-preview">09:00 AM – 05:00 PM · 7 net hrs</span></div></div>
+            <label class="landing-scrubber-label" for="landing-hours-scrubber"><span>Try your progress</span><output id="landing-hours-output" for="landing-hours-scrubber">152 hrs</output></label>
+            <input id="landing-hours-scrubber" class="landing-hours-scrubber" type="range" min="0" max="600" step="1" value="152" aria-label="Preview completed OJT hours">
+            <div class="landing-milestones" id="landing-milestones" aria-live="polite"></div>
+            <div class="landing-theme-control"><span class="preview-small">ACCENT</span><div class="landing-theme-swatches" id="landing-theme-swatches" role="group" aria-label="Preview accent theme"></div></div>
             <div class="preview-line"></div>
             <div class="preview-bottom landing-preview-bottom"><div class="landing-format-toggle" role="group" aria-label="Preview time format"><button type="button" class="selected" data-landing-format="12" aria-pressed="true">12h</button><button type="button" data-landing-format="24" aria-pressed="false">24h</button></div><span id="landing-projection">About 43 workdays to goal</span></div>
+            <p class="landing-finish-date" id="landing-finish-date" aria-live="polite"></p>
           </article>
           <span class="landing-spark spark-a">✳</span><span class="landing-spark spark-b">✦</span>
           <div class="landing-caption">A workspace for the work you’re becoming.</div>
@@ -191,7 +196,7 @@
 
             <div class="dashboard-grid">
               <div class="dashboard-main-column">
-                <article class="panel progress-panel">
+                <article class="panel progress-panel spotlight-card">
                   <div class="panel-heading">
                     <div><p class="eyebrow">YOUR OJT JOURNEY</p><h2>Training progress</h2></div>
                     <span class="soft-badge" id="completion-badge">0% complete</span>
@@ -207,7 +212,38 @@
                   </div>
                 </article>
 
-                <article class="panel clock-panel">
+                <article class="panel journey-panel spotlight-card">
+                  <div class="panel-heading"><div><p class="eyebrow">MILESTONES, MADE VISIBLE</p><h2>Your OJT journey trail</h2></div><span class="soft-badge" id="journey-progress-label">0% complete</span></div>
+                  <div class="journey-figure">
+                    <svg class="journey-svg" id="journey-svg" viewBox="0 0 480 150" role="img" aria-label="OJT journey milestones from zero to one hundred percent">
+                      <path class="journey-track" d="M25 119 C83 28 145 22 207 84 S326 152 382 72 S440 24 455 47"></path>
+                      <path class="journey-track-progress" id="journey-track-progress" d="M25 119 C83 28 145 22 207 84 S326 152 382 72 S440 24 455 47"></path>
+                      <g id="journey-nodes"></g>
+                      <circle class="journey-marker" id="journey-marker" r="7" cx="25" cy="119"></circle>
+                    </svg>
+                  </div>
+                  <div class="journey-popover" id="journey-popover" role="status" hidden></div>
+                </article>
+
+                <article class="panel pace-panel spotlight-card">
+                  <div class="panel-heading"><div><p class="eyebrow">A GENTLE WHAT-IF</p><h2>Pace simulator</h2></div><span class="pace-icon" aria-hidden="true">↗</span></div>
+                  <div class="pace-controls">
+                    <label class="pace-slider-label" for="pace-hours"><span>Hours / day</span><output id="pace-hours-output" for="pace-hours">7 hrs</output></label>
+                    <input id="pace-hours" type="range" min="1" max="12" step="0.5" value="7">
+                    <label class="pace-slider-label" for="pace-days"><span>Days / week</span><output id="pace-days-output" for="pace-days">5 days</output></label>
+                    <input id="pace-days" type="range" min="1" max="7" step="1" value="5">
+                  </div>
+                  <div class="pace-chart">
+                    <svg viewBox="0 0 280 92" role="img" aria-label="Illustration of projected OJT completion pace">
+                      <path class="pace-chart-grid" d="M10 74H270M10 48H270M10 22H270"></path>
+                      <path class="pace-chart-line" d="M10 74 C45 72 56 60 91 58 S145 48 174 38 S226 26 270 12"></path>
+                      <circle class="pace-chart-dot" id="pace-chart-dot" cx="10" cy="74" r="5"></circle>
+                    </svg>
+                  </div>
+                  <p class="pace-summary" id="pace-summary" aria-live="polite">Calculating your finish pace…</p>
+                </article>
+
+                <article class="panel clock-panel spotlight-card">
                   <div class="clock-panel-head">
                     <div class="clock-heading-icon">◷</div>
                     <div><p class="eyebrow" id="clock-status">READY WHEN YOU ARE</p><h2 id="clock-title">Start your workday</h2></div>
@@ -227,12 +263,21 @@
                       <option value="remote">Remote</option>
                       <option value="hybrid">Hybrid</option>
                     </select>
-                    <button class="button button-primary clock-action" id="clock-button"><span id="clock-button-symbol">↗</span><span id="clock-button-label">Clock in</span></button>
+                    <button class="button button-primary clock-action" id="clock-button" aria-describedby="clock-note">
+                      <svg class="clock-charge-ring" viewBox="0 0 48 48" aria-hidden="true"><circle class="clock-charge-track" cx="24" cy="24" r="21"></circle><circle class="clock-charge-progress" cx="24" cy="24" r="21"></circle></svg>
+                      <span id="clock-button-symbol" aria-hidden="true">↗</span><span id="clock-button-label">Clock in</span>
+                    </button>
                   </div>
+                  <div class="clock-live-strip" id="clock-live-strip" hidden>
+                    <div class="clock-live-readout"><span class="preview-small">SHIFT TIMER</span><strong id="clock-live-timer">00:00:00</strong></div>
+                    <svg class="shift-pulse-wave" viewBox="0 0 180 38" role="img" aria-label="Live shift pulse"><path d="M0 20h35l9-10 12 20 12-15 10 5h20l9-8 12 14 12-18 10 12h39"></path></svg>
+                    <div class="clock-live-readout clock-hours-readout"><span class="preview-small">EARNED TODAY</span><strong><span id="clock-hours-today">0.0</span> hrs</strong></div>
+                  </div>
+                  <div class="shift-vibes" id="shift-vibes" hidden><span class="field-label">Shift vibe</span><div class="shift-vibe-pills" role="group" aria-label="Choose a shift vibe"><button type="button" data-shift-vibe="Deep Focus">Deep Focus</button><button type="button" data-shift-vibe="Learning">Learning</button><button type="button" data-shift-vibe="Team Sync">Team Sync</button><button type="button" data-shift-vibe="Crunch">Crunch</button></div></div>
                   <p class="clock-note" id="clock-note">Your break time is deducted from the shift total.</p>
                 </article>
 
-                <article class="panel accomplishments-panel">
+                <article class="panel accomplishments-panel spotlight-card">
                   <div class="panel-heading">
                     <div><p class="eyebrow">KEEP THE LITTLE WINS</p><h2>Today's accomplishments</h2></div>
                     <button class="button button-text" data-open-task><span class="plus">＋</span> Add entry</button>
@@ -246,6 +291,11 @@
               </div>
 
               <aside class="dashboard-side-column">
+                <article class="panel passport-card spotlight-card">
+                  <div class="passport-header"><div><p class="eyebrow">A RECORD OF YOUR GROWTH</p><h2>Intern passport</h2></div><span class="passport-mark" aria-hidden="true">IG</span></div>
+                  <p class="passport-caption">Collect a stamp for every step you take.</p>
+                  <div class="passport-stamps" id="passport-stamps"></div>
+                </article>
                 <article class="panel placement-card">
                   <div class="placement-icon">⌂</div>
                   <p class="eyebrow">YOUR PLACEMENT</p>
@@ -334,6 +384,7 @@
                 <div class="preview-profile"><span class="avatar" id="report-avatar">IG</span><div><strong id="report-name">Intern</strong><small id="report-company">OJT placement not set</small></div></div>
                 <p class="report-profile-meta" id="report-profile-meta"></p>
                 <div class="table-wrap"><table><thead><tr><th>Date</th><th>Clock in</th><th>Clock out</th><th>Break</th><th>Hours</th></tr></thead><tbody id="report-rows"></tbody></table></div>
+                <div class="report-empty-state" id="report-empty-state" hidden><span class="empty-illustration-wrap"><svg class="empty-illustration" viewBox="0 0 84 58" aria-hidden="true"><path d="M22 8h30l11 11v31H22zM52 8v12h11M31 28h22M31 35h22M31 42h14" /><circle cx="17" cy="39" r="5" /><path d="m15 39 2 2 4-5" /></svg></span><strong>Your DTR is ready to grow.</strong><p>Completed shifts will appear here when you log them.</p></div>
                 <div class="report-accomplishments"><h3>Daily accomplishment log</h3><div id="report-tasks"></div></div>
                 <div class="preview-total"><span>Total recorded</span><strong id="preview-hours">0.0 hrs</strong></div>
                 <div class="signature-grid"><div>Intern signature</div><div>Supervisor signature</div></div>
@@ -507,6 +558,17 @@
         </div>
         <div class="dialog-actions"><button class="button button-secondary" type="button" id="cancel-custom-company">Cancel</button><button class="button button-primary" type="submit">Add and use this company <span>✓</span></button></div>
       </form>
+    </dialog>
+    <dialog class="task-dialog command-palette" id="command-palette" aria-labelledby="command-palette-title">
+      <div class="command-palette-heading"><div><p class="eyebrow">QUICK ACTIONS</p><h2 id="command-palette-title">What would you like to do?</h2></div><kbd>ESC</kbd></div>
+      <label class="command-search"><span aria-hidden="true">⌕</span><input id="command-filter" type="search" placeholder="Search actions…" autocomplete="off" aria-label="Search quick actions"></label>
+      <div class="command-list" role="list">
+        <button type="button" class="command-option" data-command="clock"><span class="command-option-icon">◷</span><span><strong>Clock in / out</strong><small>Start or finish today's shift</small></span><kbd>↵</kbd></button>
+        <button type="button" class="command-option" data-command="accomplishment"><span class="command-option-icon">✳</span><span><strong>Add accomplishment</strong><small>Capture a task or new skill</small></span><kbd>↵</kbd></button>
+        <button type="button" class="command-option" data-command="theme"><span class="command-option-icon">◐</span><span><strong>Switch accent theme</strong><small>Cycle through six accent colors</small></span><kbd>↵</kbd></button>
+        <button type="button" class="command-option" data-command="pdf"><span class="command-option-icon">▤</span><span><strong>Export PDF DTR</strong><small>Prepare your date-range report</small></span><kbd>↵</kbd></button>
+      </div>
+      <p class="command-palette-hint">Tip: press <kbd>Ctrl</kbd> <span>/</span> <kbd>⌘</kbd> + <kbd>K</kbd> anytime</p>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>
