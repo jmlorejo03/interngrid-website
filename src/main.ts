@@ -353,33 +353,34 @@ async function activateLocalAccount(session: LocalAccountSession): Promise<void>
 async function submitAuth(event: SubmitEvent): Promise<void> {
   event.preventDefault();
   if (authPending) return;
-  const username = $("#auth-username").value.trim();
-  const password = $("#auth-password").value;
-  const confirmPassword = $("#auth-confirm-password").value;
-  if (!/^[a-zA-Z0-9._-]{3,24}$/.test(username)) {
-    showAuthMessage("Username must be 3–24 characters and use only letters, numbers, dots, underscores, or hyphens.", true);
-    $("#auth-username").focus();
-    return;
-  }
-  if (authMode === "signup") {
-    if (password.length < 8) {
-      showAuthMessage("Choose a password with at least 8 characters.", true);
-      $("#auth-password").focus();
-      return;
-    }
-    if (password !== confirmPassword) {
-      showAuthMessage("Your passwords don’t match yet.", true);
-      $("#auth-confirm-password").focus();
-      return;
-    }
-  }
-  if (!password) {
-    showAuthMessage("Enter your password to continue.", true);
-    return;
-  }
-  setAuthPending(true);
-  showAuthMessage("", false);
   try {
+    const username = $("#auth-username").value.trim();
+    const password = $("#auth-password").value;
+    const confirmPassword = $("#auth-confirm-password").value;
+    if (!/^[a-zA-Z0-9._-]{3,24}$/.test(username)) {
+      showAuthMessage("Username must be 3–24 characters and use only letters, numbers, dots, underscores, or hyphens.", true);
+      $("#auth-username").focus();
+      return;
+    }
+    if (authMode === "signup") {
+      if (password.length < 8) {
+        showAuthMessage("Choose a password with at least 8 characters.", true);
+        $("#auth-password").focus();
+        return;
+      }
+      if (password !== confirmPassword) {
+        showAuthMessage("Your passwords don’t match yet.", true);
+        $("#auth-confirm-password").focus();
+        return;
+      }
+    }
+    if (!password) {
+      showAuthMessage("Enter your password to continue.", true);
+      return;
+    }
+
+    setAuthPending(true);
+    showAuthMessage("", false);
     const session = authMode === "signup"
       ? await registerLocalAccount(username, password)
       : await loginLocalAccount(username, password);
