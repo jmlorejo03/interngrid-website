@@ -1629,15 +1629,11 @@ async function downloadPdf(): Promise<void> {
     const pageHeight = doc.internal.pageSize.getHeight();
     const left = 16;
     const right = pageWidth - 16;
-    doc.setProperties({ title: "InternGrid Daily Time Record", subject: `DTR ${range}`, author: "InternGrid" });
+    doc.setProperties({ title: "Daily Time Record", subject: `DTR ${range}` });
     doc.setTextColor(24, 35, 32);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(18);
     doc.text("DAILY TIME RECORD", left, 19);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(91, 104, 97);
-    doc.text("InternGrid · On-the-job training", left, 25);
     doc.setDrawColor(195, 205, 198);
     doc.line(left, 29, right, 29);
     doc.setTextColor(35, 46, 40);
@@ -1720,12 +1716,6 @@ async function downloadPdf(): Promise<void> {
     doc.setTextColor(70, 80, 73);
     doc.text("Intern signature / date", left, signatureY + 5);
     doc.text("OJT Supervisor signature / date", mid + 12, signatureY + 5);
-    for (let page = 1; page <= doc.getNumberOfPages(); page++) {
-      doc.setPage(page);
-      doc.setFontSize(8);
-      doc.setTextColor(115, 124, 117);
-      doc.text(`InternGrid DTR · Page ${page} of ${doc.getNumberOfPages()}`, right, pageHeight - 8, { align: "right" });
-    }
     doc.save(`interngrid-dtr-${from || "all"}-to-${to || "all"}.pdf`);
     status.textContent = "DTR PDF downloaded.";
     showToast("Your DTR PDF has been downloaded.");
